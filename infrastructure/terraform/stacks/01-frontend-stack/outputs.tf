@@ -11,11 +11,11 @@ output "frontend_cloudfront_distribution_domain_name" {
 }
 
 output "frontend_url" {
-  value = "https://${trimsuffix(aws_route53_record.frontend.fqdn, ".")}"
+  value = "https://${trimsuffix(aws_route53_record.frontend[var.domain_name].fqdn, ".")}"
 }
 
 output "frontend_www_url" {
-  value = "https://${trimsuffix(aws_route53_record.frontend_www.fqdn, ".")}"
+  value = "https://${trimsuffix(aws_route53_record.frontend["www.${var.domain_name}"].fqdn, ".")}"
 }
 
 output "public_route53_zone_id" {

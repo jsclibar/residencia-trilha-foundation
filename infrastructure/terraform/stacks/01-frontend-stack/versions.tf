@@ -27,4 +27,13 @@ provider "aws" {
     role_arn    = var.assume_role.role_arn
     external_id = var.assume_role.external_id
   }
+
+  default_tags {
+    tags = {
+      Project   = "residencia-foundation"
+      ManagedBy = "Terraform"
+      Owner     = "infrastructure"
+    }
+  }
 }
+
