@@ -18,8 +18,7 @@ e preencha cada arquivo pelos botões **Ver trecho Terraform**.
 ## Sprint 5: duas stacks e quinze arquivos
 
 Esta árvore mostra apenas a Sprint 5. Para as pastas 02, 03 e 04, veja
-[a sequência das stacks](stacks/README.md). Os modelos completos do catch-up
-ficam fora das pastas de exercício.
+[a sequência das stacks](stacks/README.md).
 
 ```text
 stacks/

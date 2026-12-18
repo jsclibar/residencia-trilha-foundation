@@ -9,9 +9,9 @@
 - `04-deploy-stack`: identidade OIDC e permissões de deploy da Sprint 7.
 
 As pastas 02, 03 e 04 começam só com `.gitkeep`. Crie os arquivos pelo roteiro
-da sprint correspondente. Se precisar começar diretamente pela Sprint 7,
-o [catch-up](../../catch-up/README.md) prepara a 02 em Terraform. As pastas
-03 e 04 continuam vazias para o exercício. Use uma chave de state por stack.
+da sprint correspondente e use uma chave de state por stack.
+O [catch-up](../../catch-up/README.md) usa CloudFormation e não preenche
+as pastas dos exercícios.
 
 Na 00 e na 01, os arquivos contêm apenas comentários. Preencha cada arquivo pelos trechos
 da Sprint 5 no App, começando por versions.tf antes do init. Use um único provider

@@ -1,8 +1,8 @@
 name: ready-for-sprint-07
-description: Sprints 1 a 6 com backend em Terraform e DynamoDB
+description: Ambiente cumulativo das Sprints 1 a 6, preparado por CloudFormation
 components:
   - remote-state
   - web-edge
-  - backend-access
+  - marketplace-backend
   - pipeline-identity
 publish_frontend: true

@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-test('06 aplica cada componente, publica com a API criada e nao chama Terraform nem GitHub', () => {
-  const root = mkdtempSync(join(tmpdir(), 'catchup-s06-apply-'));
+for (const sprint of ['06', '07']) test(`${sprint} aplica cada componente, publica com a API criada e nao chama Terraform nem GitHub`, () => {
+  const root = mkdtempSync(join(tmpdir(), `catchup-s${sprint}-apply-`));
   const original = fileURLToPath(new URL('../', import.meta.url));
   const scripts = join(root, 'infrastructure', 'catch-up');
   const bin = join(root, 'bin');
@@ -63,7 +63,7 @@ test('06 aplica cada componente, publica com a API criada e nao chama Terraform 
   *) printf 'Unexpected command: %s\n' "$*" >&2; exit 99 ;;
 esac
 `);
-    const output = execFileSync('bash', [join(scripts, 'bootstrap.sh'), 'apply', 'ready-for-sprint-06'], {
+    const output = execFileSync('bash', [join(scripts, 'bootstrap.sh'), 'apply', `ready-for-sprint-${sprint}`], {
       encoding: 'utf8', cwd: root, timeout: 15000,
       env: {
         PATH: bin + ':' + process.env.PATH, TRACE: trace, REAL_NODE: process.execPath,
@@ -74,8 +74,9 @@ esac
     });
     const calls = readFileSync(trace, 'utf8');
     const deployments = [...calls.matchAll(/^cloudformation deploy --stack-name (\S+)/gm)].map((match) => match[1]);
-    assert.deepEqual(deployments, ['remote-state', 'web-edge', 'marketplace-backend', 'pipeline-identity'].map((name) => 'lab-check-s06-' + name));
-    assert.match(calls, /ResourceNamePrefix=rf-s06-\d+ AllowedOrigin=https:\/\/frontend\.example\.org/);
+    assert.deepEqual(deployments, ['remote-state', 'web-edge', 'marketplace-backend', 'pipeline-identity'].map((name) => `lab-check-s${sprint}-` + name));
+    assert.ok(calls.includes(`ResourceNamePrefix=rf-s${sprint}-`));
+    assert.match(calls, /ResourceNamePrefix=rf-s0[67]-\d+ AllowedOrigin=https:\/\/frontend\.example\.org/);
     assert.match(calls, /GitHubSubject=repo:lab-owner\/foundation:ref:refs\/heads\/main ExistingOidcProviderArn=arn:/);
     assert.match(calls, /run build: production https:\/\/api\.example\.org\/prod/);
     assert.doesNotMatch(calls, /^(terraform|github)$/m);

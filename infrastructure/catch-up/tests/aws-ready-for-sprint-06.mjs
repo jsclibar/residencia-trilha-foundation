@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 
+const sprint = process.argv[2] ?? "06";
+assert.match(sprint, /^(06|07)$/);
 const region = process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || "us-east-1";
 const profile = process.env.AWS_PROFILE;
 const account = process.env.CATCH_UP_EXPECTED_ACCOUNT_ID;
@@ -14,10 +16,10 @@ const aws = (...args) => JSON.parse(execFileSync("aws", [
 
 assert.equal(aws("sts", "get-caller-identity").Account, account);
 function component(name, types = null) {
-  const stack = prefix + "-s06-" + name;
+  const stack = prefix + "-s" + sprint + "-" + name;
   const { Stacks: [info] } = aws("cloudformation", "describe-stacks", "--stack-name", stack);
   assert.match(info.StackStatus, /^(CREATE|UPDATE)_COMPLETE$/);
-  assert.ok(info.Tags.some(({ Key, Value }) => Key === "Baseline" && Value === "ready-for-sprint-06"));
+  assert.ok(info.Tags.some(({ Key, Value }) => Key === "Baseline" && Value === "ready-for-sprint-" + sprint));
   const resources = aws("cloudformation", "list-stack-resources", "--stack-name", stack);
   if (types) assert.deepEqual(resources.StackResourceSummaries.map(({ ResourceType }) => ResourceType).sort(), types.sort());
   return { outputs: Object.fromEntries(info.Outputs.map(({ OutputKey, OutputValue }) => [OutputKey, OutputValue])), resources: resources.StackResourceSummaries };

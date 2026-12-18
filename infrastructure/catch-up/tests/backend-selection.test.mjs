@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-test('DynamoDB e padrao; RDS somente com opt-in explicito em 04/05/06',()=>{
+test('DynamoDB e padrao; RDS somente com opt-in explicito em 04/05/06/07',()=>{
   const directory=mkdtempSync(join(tmpdir(),'catchup-selection-'));
   const script=fileURLToPath(new URL('../bootstrap.sh',import.meta.url));
   // SAM simulado: este teste verifica selecao sem acessar AWS ou criar recursos.
@@ -21,6 +21,10 @@ test('DynamoDB e padrao; RDS somente com opt-in explicito em 04/05/06',()=>{
       assert.doesNotMatch(output,/marketplace-backend-rds\.yaml/);
     }
     for(const baseline of ['ready-for-sprint-04','ready-for-sprint-05']) assert.match(plan(baseline,{CATCH_UP_DATA_SOURCE:'rds'}),/components\/marketplace-backend-rds\.yaml/);
+    const sprint07=plan('ready-for-sprint-07',{CATCH_UP_STACK_PREFIX:'lab-foundation'});
+    assert.match(sprint07,/lab-foundation-s07-marketplace-backend/);
+    assert.doesNotMatch(sprint07,/marketplace-backend-rds\.yaml|backend-access|lab-foundation-s06-/);
+    assert.match(plan('ready-for-sprint-07',{CATCH_UP_DATA_SOURCE:'rds'}),/components\/marketplace-backend-rds\.yaml/);
     const sprint06=plan('ready-for-sprint-06',{CATCH_UP_STACK_PREFIX:'lab-foundation'});
     assert.match(sprint06,/components\/remote-state\.yaml[\s\S]+components\/web-edge\.yaml/);
     assert.match(sprint06,/lab-foundation-s06-remote-state/);
