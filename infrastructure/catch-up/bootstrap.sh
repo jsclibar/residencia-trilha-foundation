@@ -12,6 +12,7 @@ Baseline disponivel:
   ready-for-sprint-03  Prepara o resultado funcional da Sprint 2
   ready-for-sprint-04  Prepara o resultado funcional da Sprint 3 (DynamoDB por padrao)
   ready-for-sprint-05  Prepara a Sprint 4 (DynamoDB + OIDC/roles das pipelines)
+  ready-for-sprint-07  Prepara as Sprints 1 a 6, com a stack 02 em Terraform e DynamoDB
   ready-for-sprint-06  Prepara as Sprints 1 a 5 via CloudFormation, sem executar pipelines
 
 Alias temporario:
@@ -24,9 +25,10 @@ Variaveis opcionais:
   CATCH_UP_ARTIFACTS_BUCKET  Bucket de pacotes das Lambdas (opcional)
   CATCH_UP_RESOURCE_PREFIX  Prefixo de Lambdas/imagens (padrao: residencia-fdn)
   CATCH_UP_DATA_SOURCE      dynamodb (padrao) ou rds (opt-in, baselines 04/05/06)
-  CATCH_UP_GITHUB_REPO     OWNER/REPO do fork (obrigatorio para apply de 05/06)
-  CATCH_UP_GITHUB_SUB      Subject OIDC exato do fork, restrito a main (05/06)
-  CATCH_UP_EXPECTED_ACCOUNT_ID  Conta AWS esperada (obrigatoria no apply/destroy do baseline 06)
+  CATCH_UP_GITHUB_REPO     OWNER/REPO do fork (obrigatorio para apply de 05/06/07)
+  CATCH_UP_GITHUB_SUB      Subject OIDC exato do fork, restrito a main (05/06/07)
+  CATCH_UP_EXPECTED_ACCOUNT_ID  Conta AWS esperada (obrigatoria no apply/destroy de 06/07)
+  CATCH_UP_TERRAFORM_PROFILE  Perfil opcional para provisionar a stack 02 da base 07
 
 Exemplos:
   AWS_PROFILE=aluno ./infrastructure/catch-up/bootstrap.sh apply ready-for-sprint-02
@@ -65,9 +67,9 @@ region="${AWS_REGION:-${AWS_DEFAULT_REGION:-us-east-1}}"
 stack_prefix="${CATCH_UP_STACK_PREFIX:-residencia-foundation-catch-up}"
 artifacts_bucket="${CATCH_UP_ARTIFACTS_BUCKET:-}"
 resource_prefix="${CATCH_UP_RESOURCE_PREFIX:-}"
-if [[ -z "$resource_prefix" && "$baseline" == ready-for-sprint-06 ]]; then
+if [[ -z "$resource_prefix" && "$baseline" == ready-for-sprint-0[67] ]]; then
   # Lambdas e imagens usam nomes fisicos independentes do nome da stack.
-  resource_prefix="rf-s06-$(printf '%s' "$stack_prefix" | cksum | awk '{print $1}')"
+  resource_prefix="rf-s${baseline##*-}-$(printf '%s' "$stack_prefix" | cksum | awk '{print $1}')"
 fi
 resource_prefix="${resource_prefix:-residencia-fdn}"
 data_source="${CATCH_UP_DATA_SOURCE:-dynamodb}"
@@ -105,6 +107,10 @@ if [[ -n "${AWS_PROFILE:-}" ]]; then
   aws_args+=(--profile "$AWS_PROFILE")
 fi
 
+if [[ "$baseline" == ready-for-sprint-07 ]]; then
+  source "$script_dir/terraform-backend.sh"
+fi
+
 uses_rds() {
   [[ "$data_source" == rds ]]
 }
@@ -139,8 +145,8 @@ prepare_pipeline_identity() {
 
 component_stack_name() {
   local component="$1"
-  if [[ "$baseline" == ready-for-sprint-06 ]]; then
-    echo "${stack_prefix}-s06-${component}"
+  if [[ "$baseline" == ready-for-sprint-0[67] ]]; then
+    echo "${stack_prefix}-s${baseline##*-}-${component}"
   elif [[ "$component" == "web-edge" ]]; then
     # Mantem compatibilidade com a stack criada pela primeira versao do catch-up.
     echo "${stack_prefix}-sprint-01"
@@ -152,6 +158,10 @@ component_stack_name() {
 stack_output() {
   local stack_name="$1"
   local output_key="$2"
+  if [[ "$baseline" == ready-for-sprint-07 && "$stack_name" == "$(component_stack_name marketplace-backend)" ]]; then
+    node -e 'const value=JSON.parse(process.argv[1])[process.argv[2]]; if (!value) process.exit(1); console.log(value)' "$backend_outputs" "$output_key"
+    return
+  fi
   aws cloudformation describe-stacks \
     --stack-name "$stack_name" \
     --query "Stacks[0].Outputs[?OutputKey=='${output_key}'].OutputValue | [0]" \
@@ -281,7 +291,7 @@ apply_component() {
     deploy_template="$template_path"
     parameters+=("PostgresVersion=$CATCH_UP_POSTGRES_VERSION")
   fi
-  if [[ "$component" == marketplace-backend ]]; then parameters+=("ResourceNamePrefix=$resource_prefix"); fi
+  if [[ "$component" == marketplace-backend || "$component" == backend-access ]]; then parameters+=("ResourceNamePrefix=$resource_prefix"); fi
 
   [[ -f "$template_path" ]] || fail "componente nao encontrado: $component"
 
@@ -325,7 +335,7 @@ apply_component() {
         --tags ManagedBy=residencia-catch-up Baseline="$baseline" Component="$component" \
         "${aws_args[@]}"
     rm -f "$packaged_template"
-  elif [[ "$component" == pipeline-identity ]]; then
+  elif [[ "$component" == pipeline-identity || "$component" == backend-access ]]; then
     run_with_stack_events "$stack_name" \
       aws cloudformation deploy \
         --stack-name "$stack_name" --template-file "$deploy_template" \
@@ -409,7 +419,11 @@ show_status() {
   local status
 
   echo "Baseline: $baseline"
-  if grep -qx "marketplace-backend" <<< "$components"; then
+  if [[ "$baseline" == ready-for-sprint-07 ]]; then
+    echo "Backend inicial: Terraform 02 com DynamoDB. RDS e uma etapa da Sprint 7."
+    echo "Prefixo dos recursos: $resource_prefix"
+    echo "Boundary das Lambdas: $(stack_output "$(component_stack_name backend-access)" BoundaryArn)"
+  elif grep -qx "marketplace-backend" <<< "$components"; then
     echo "Backend solicitado: $data_source (RDS somente com CATCH_UP_DATA_SOURCE=rds)"
   fi
   while IFS= read -r component; do
@@ -425,7 +439,7 @@ show_status() {
   if grep -qx "web-edge" <<< "$components"; then
     stack_name="$(component_stack_name web-edge)"
     echo "Frontend: $(stack_output "$stack_name" FrontendUrl)"
-    if [[ "$baseline" == ready-for-sprint-06 ]]; then
+    if [[ "$baseline" == ready-for-sprint-0[67] ]]; then
       echo "Bucket web: $(stack_output "$stack_name" FrontendBucketName)"
       echo "Distribuicao CloudFront: $(stack_output "$stack_name" CloudFrontDistributionId)"
     fi
@@ -437,7 +451,7 @@ show_status() {
     echo "Chave Terraform da stack 02: $(stack_output "$stack_name" StateKey)"
     echo "No backend S3 da stack 02, use encrypt = true e use_lockfile = true."
   fi
-  if grep -qx "marketplace-backend" <<< "$components"; then
+  if [[ "$baseline" == ready-for-sprint-07 ]] || grep -qx "marketplace-backend" <<< "$components"; then
     stack_name="$(component_stack_name marketplace-backend)"
     echo "API: $(stack_output "$stack_name" ApiUrl)"
     echo "Cognito user pool: $(stack_output "$stack_name" UserPoolId)"
@@ -499,7 +513,7 @@ publish_site() {
 
   echo "Gerando o frontend..."
   npm --prefix "${repository_dir}/site" ci
-  if grep -qx "marketplace-backend" <<< "$components"; then
+  if [[ "$baseline" == ready-for-sprint-07 ]] || grep -qx "marketplace-backend" <<< "$components"; then
     local backend_stack_name
     backend_stack_name="$(component_stack_name marketplace-backend)"
     VITE_APP_MODE=production \
@@ -579,7 +593,7 @@ destroy_component() {
     delete_stack_and_wait "$stack_name"
 }
 
-assert_sprint_06_scope() {
+assert_catch_up_scope() {
   local account component stack_name details tags
   : "${CATCH_UP_EXPECTED_ACCOUNT_ID:?Informe a conta que deve receber o laboratorio}"
   account="$(aws sts get-caller-identity --query Account --output text "${aws_args[@]}")"
@@ -589,7 +603,7 @@ assert_sprint_06_scope() {
     if details="$(aws cloudformation describe-stacks --stack-name "$stack_name" \
       --query "Stacks[0].Tags[?Key=='ManagedBy' || Key=='Baseline' || Key=='Component'].[Key,Value]" \
       --output text "${aws_args[@]}" 2>&1)"; then
-      for tags in $'ManagedBy\tresidencia-catch-up' $'Baseline\tready-for-sprint-06' "$(printf 'Component\t%s' "$component")"; do
+      for tags in $'ManagedBy\tresidencia-catch-up' "$(printf 'Baseline\t%s' "$baseline")" "$(printf 'Component\t%s' "$component")"; do
         grep -Fxq "$tags" <<< "$details" || fail "Stack $stack_name nao pertence a este catch-up"
       done
     else
@@ -607,7 +621,11 @@ case "$action" in
       sam validate --lint --region "$region" --template-file "$template"
       echo "Componente: $component; stack: $(component_stack_name "$component")"
     done <<< "$components"
-    if [[ "$baseline" == ready-for-sprint-06 ]]; then
+    if [[ "$baseline" == ready-for-sprint-07 ]]; then
+      command -v terraform >/dev/null || fail "Instale Terraform >= 1.10"
+      terraform -chdir="$tf_template" fmt -check
+      echo "Sprint 7: stack 02 em Terraform, DynamoDB e IAM/OIDC. Sem executar pipelines."
+    elif [[ "$baseline" == ready-for-sprint-06 ]]; then
       echo "Sprint 6: state remoto, frontend HTTPS, backend $data_source e IAM/OIDC na AWS. Sem Terraform ou execucao de pipelines."
     else
       echo "Backend: $data_source."
@@ -616,12 +634,13 @@ case "$action" in
     if uses_rds; then echo 'ATENCAO: opt-in RDS selecionado; RDS/Proxy/endpoints geram custos.'; fi
     ;;
   apply)
-    if [[ "$baseline" == ready-for-sprint-06 ]]; then
-      assert_sprint_06_scope
+    if [[ "$baseline" == ready-for-sprint-0[67] ]]; then
+      assert_catch_up_scope
+      if [[ "$baseline" == ready-for-sprint-07 ]]; then check_tf_workspace; fi
     else
       aws sts get-caller-identity "${aws_args[@]}" >/dev/null
     fi
-    if [[ "$baseline" == ready-for-sprint-04 || "$baseline" == ready-for-sprint-05 || "$baseline" == ready-for-sprint-06 ]]; then
+    if [[ "$baseline" == ready-for-sprint-04 || "$baseline" == ready-for-sprint-05 || "$baseline" == ready-for-sprint-0[67] ]]; then
       for dependency in node npm dotnet zip sam; do command -v "$dependency" >/dev/null || fail "Falta $dependency"; done
       [[ "$(node -p 'process.versions.node.split(".")[0]')" == 24 ]] || fail "Use Node.js 24"
       : "${CATCH_UP_EXPECTED_ACCOUNT_ID:?Informe a conta que deve receber o laboratorio}"
@@ -641,6 +660,7 @@ case "$action" in
     fi
     while IFS= read -r component; do
       apply_component "$component"
+      if [[ "$component" == backend-access ]]; then terraform_backend; fi
     done <<< "$components"
     assert_baseline_ready
 
@@ -659,16 +679,21 @@ case "$action" in
     show_status
     ;;
   status)
+    if [[ "$baseline" == ready-for-sprint-07 ]]; then backend_outputs="$(tf output -json lab)"; fi
     show_status
     ;;
   destroy)
-    if [[ "$baseline" == ready-for-sprint-06 ]]; then
-      assert_sprint_06_scope
+    if [[ "$baseline" == ready-for-sprint-0[67] ]]; then
+      assert_catch_up_scope
+      if [[ "$baseline" == ready-for-sprint-07 ]]; then check_tf_workspace; fi
     else
       aws sts get-caller-identity "${aws_args[@]}" >/dev/null
     fi
-    database="$(stack_output "$(component_stack_name marketplace-backend)" DatabaseProxyEndpoint 2>/dev/null || true)"
-    if uses_rds || [[ -n "$database" && "$database" != None ]]; then fail "Ambiente RDS: remocao automatica bloqueada. Revise snapshots, buckets e dados conforme README."; fi
+    if grep -qx "marketplace-backend" <<< "$components"; then
+      database="$(stack_output "$(component_stack_name marketplace-backend)" DatabaseProxyEndpoint 2>/dev/null || true)"
+      if uses_rds || [[ -n "$database" && "$database" != None ]]; then fail "Ambiente RDS: remocao automatica bloqueada. Revise snapshots, buckets e dados conforme README."; fi
+    fi
+    if [[ "$baseline" == ready-for-sprint-07 ]]; then terraform_backend; fi
     while IFS= read -r component; do
       destroy_component "$component"
     done < <(printf '%s\n' "$components" | awk '{ line[NR] = $0 } END { for (i = NR; i >= 1; i--) print line[i] }')

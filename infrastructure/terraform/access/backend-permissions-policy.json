@@ -27,6 +27,12 @@
       "Resource": "*"
     },
     {
+      "Sid": "ReadMappingTags",
+      "Effect": "Allow",
+      "Action": "lambda:ListTags",
+      "Resource": "arn:aws:lambda:us-east-1:<YOUR_ACCOUNT>:event-source-mapping:*"
+    },
+    {
       "Sid": "ManageLabQueues",
       "Effect": "Allow",
       "Action": ["sqs:CreateQueue", "sqs:GetQueueAttributes", "sqs:GetQueueUrl", "sqs:SetQueueAttributes", "sqs:DeleteQueue", "sqs:ListQueueTags", "sqs:TagQueue", "sqs:UntagQueue"],
@@ -90,7 +96,7 @@
     {
       "Sid": "ManageOnlyRuntimeRolePolicies",
       "Effect": "Allow",
-      "Action": ["iam:GetRole", "iam:DeleteRole", "iam:TagRole", "iam:UntagRole", "iam:ListRoleTags", "iam:GetRolePolicy", "iam:ListRolePolicies", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:ListAttachedRolePolicies", "iam:UpdateAssumeRolePolicy"],
+      "Action": ["iam:GetRole", "iam:DeleteRole", "iam:TagRole", "iam:UntagRole", "iam:ListRoleTags", "iam:GetRolePolicy", "iam:ListRolePolicies", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:ListAttachedRolePolicies", "iam:ListInstanceProfilesForRole", "iam:UpdateAssumeRolePolicy"],
       "Resource": "arn:aws:iam::<YOUR_ACCOUNT>:role/residencia/runtime/residencia-f06-*"
     },
     {

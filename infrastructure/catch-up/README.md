@@ -4,6 +4,82 @@ Este diretório prepara o resultado funcional de uma sprint anterior para quem
 entra na Residência com a turma já em andamento. Ele não substitui o laboratório
 nem marca a sprint anterior como concluída.
 
+## Entrar na Sprint 7 (Sprints 1 a 6)
+
+Comece em um clone limpo, com Bash, AWS CLI v2, SAM CLI, Terraform >= 1.10,
+Node.js 24, npm, SDK .NET 8 e zip no PATH. Execute na raiz do repositório.
+Use uma conta isolada, um prefixo próprio e o subject **real** da main do fork
+(inclusive IDs imutáveis se usados). O comando não faz push nem dispara workflows.
+
+```bash
+export AWS_PROFILE='<YOUR_LAB_PROFILE>'
+export AWS_REGION='us-east-1'
+export CATCH_UP_EXPECTED_ACCOUNT_ID='<YOUR_ACCOUNT>'
+export CATCH_UP_STACK_PREFIX='<YOUR_LAB_PREFIX>'
+export CATCH_UP_GITHUB_REPO='<YOUR_OWNER>/<YOUR_REPOSITORY>'
+export CATCH_UP_GITHUB_SUB="repo:${CATCH_UP_GITHUB_REPO}:ref:refs/heads/main"
+aws sts get-caller-identity
+bash infrastructure/catch-up/bootstrap.sh plan ready-for-sprint-07
+bash infrastructure/catch-up/bootstrap.sh apply ready-for-sprint-07
+bash infrastructure/catch-up/bootstrap.sh status ready-for-sprint-07
+```
+
+O `plan` local valida templates e formatação, não prevê recursos reais.
+O `apply` cria recursos faturáveis. O CloudFormation prepara o bucket de
+state, o site HTTPS, o limite das roles e a identidade da pipeline.
+A stack `infrastructure/terraform/stacks/02-backend-stack` vem do modelo
+`templates/02-backend-stack` e é gerenciada pelo Terraform com state no S3,
+criptografia e `use_lockfile = true`. O catch-up não importa recursos.
+Use o endereço do CloudFront exibido em `status` para testar o login, a imagem
+e uma compra. O backend começa em DynamoDB, sem banco relacional ou VPC.
+
+Para separar o provisionamento, defina `CATCH_UP_TERRAFORM_PROFILE` com o perfil
+limitado da 02, na mesma conta. O administrador deve adaptar o modelo de
+`infrastructure/terraform/access` ao prefixo de recursos, ao bucket de state,
+ao bucket de imagens e ao ARN da boundary desta base. Para um prefixo previsível,
+defina `CATCH_UP_RESOURCE_PREFIX` antes do primeiro apply. Use o mesmo perfil
+da 02 em `AWS_PROFILE` ao executar Terraform diretamente. O arquivo local
+`catch-up.auto.tfvars.json` guarda a configuração, não credenciais.
+
+Na Sprint 7, use `terraform output -json lab` na 02 para consultar os ARNs das
+funções. Use o bucket remoto para as chaves independentes da 03 e da 04.
+A 02 já aceita `database` e `data_source`: não repita os blocos. Atualize
+o limite `RuntimeBoundary` pelo CloudFormation com o administrador antes de
+conectar as funções à VPC. Mantenha DynamoDB até validar a conectividade.
+A 04 deve reutilizar o provedor OIDC e criar roles com nomes distintos das
+que pertencem ao CloudFormation.
+
+Para desmontar **apenas a base intacta**, no mesmo clone e com as mesmas
+variáveis, use `bash infrastructure/catch-up/bootstrap.sh destroy ready-for-sprint-07`.
+Preserve os ZIPs e a pasta 02 até o fim. O bucket de state e o provedor OIDC
+são preservados. Uma 02 alterada requer revisão manual: desfaça primeiro as
+dependências da 04 e da 02, preserve os dados necessários e desmonte a 03.
+Não apague o state para contornar uma falha.
+
+### Como conferir a base e a transição para a Sprint 7
+
+1. Rode `status`, abra o frontend e confirme que uma chamada sem token a
+   `GET /products` retorna 401. O endereço base da API inclui `/prod`.
+2. Entre como vendedor e crie um produto com uma imagem e estoque 5.
+   Com uma segunda conta, compre 2 unidades. Confira `processed` para comprador
+   e vendedor, estoque 3 e leitura da imagem no S3.
+3. Dentro da 02, execute `terraform plan -detailed-exitcode`. O código 0
+   significa que o estado remoto e a configuração estão alinhados. O código
+   2 pede revisão; 1 indica erro.
+4. Ao seguir a Sprint 7, teste primeiro o DynamoDB **dentro** da VPC.
+   Verifique as filas de pedidos e de falhas antes de mudar o adapter.
+   O estado `available` do Proxy é diferente de `AVAILABLE` no target.
+   Se aparecer `PENDING_PROXY_CAPACITY`, acompanhe o target antes da migração.
+5. Só prossiga se `migrate` e `check` retornarem `ok: true` e o schema
+   `001_marketplace`. O status HTTP da invocação não basta.
+   Troque `data_source` para `rds` e repita a compra com dados novos:
+   mudar de adapter não migra a tabela. Revise os planos das três stacks.
+
+Na validação em conta de laboratório, a compra passou nos três cenários e
+na base recriada pelo catch-up. A verificação de IAM usou a trust policy
+e o simulador de políticas da AWS. Para validar a federação de ponta a ponta,
+ainda é necessário executar os workflows no fork com seu subject real.
+
 ## Estrutura
 
 ```text
@@ -13,7 +89,9 @@ catch-up/
 │   ├── ready-for-sprint-03.yaml     # seleciona o resultado da Sprint 2
 │   ├── ready-for-sprint-04.yaml     # seleciona o resultado da Sprint 3
 │   ├── ready-for-sprint-05.yaml     # seleciona a Sprint 4, incluindo IAM/OIDC
-│   └── ready-for-sprint-06.yaml     # prepara até a Sprint 5 só com CloudFormation
+│   ├── ready-for-sprint-06.yaml     # prepara até a Sprint 5 só com CloudFormation
+│   └── ready-for-sprint-07.yaml     # prepara até a Sprint 6 com a 02 em Terraform
+├── templates/02-backend-stack/      # backend editável para a Sprint 7
 ├── components/                      # capacidades reutilizáveis
 │   ├── web-edge.yaml                # S3 e CloudFront
 │   ├── marketplace-backend.yaml     # Cognito, API, Lambdas, DynamoDB e SQS

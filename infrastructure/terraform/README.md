@@ -15,7 +15,11 @@ Todos os arquivos `.tf` vêm apenas com comentários, sem blocos ativos.
 Siga a [Sprint 5 no Residência App](https://residenciapp.devopsnanuvem.com/?sprint=5)
 e preencha cada arquivo pelos botões **Ver trecho Terraform**.
 
-## Duas stacks e quinze arquivos
+## Sprint 5: duas stacks e quinze arquivos
+
+Esta árvore mostra apenas a Sprint 5. Para as pastas 02, 03 e 04, veja
+[a sequência das stacks](stacks/README.md). Os modelos completos do catch-up
+ficam fora das pastas de exercício.
 
 ```text
 stacks/
