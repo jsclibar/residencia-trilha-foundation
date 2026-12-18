@@ -46,6 +46,7 @@ export CATCH_UP_GITHUB_SUB='<YOUR_EXACT_OIDC_SUBJECT_FOR_MAIN>'
 ./infrastructure/catch-up/bootstrap.sh plan ready-for-sprint-07
 ./infrastructure/catch-up/bootstrap.sh apply ready-for-sprint-07
 ./infrastructure/catch-up/bootstrap.sh status ready-for-sprint-07
+node infrastructure/catch-up/tests/aws-ready-for-sprints-06-07.mjs 07
 ```
 
 O padrão é DynamoDB. Para a variante RDS, valem os mesmos parâmetros e
@@ -94,7 +95,7 @@ o backend. Aguarde a propagação do versionamento antes da primeira escrita
 em um bucket recém-criado. Mantenha o state da 02 separado do frontend.
 
 Com o mesmo profile, região e prefixo, use `status ready-for-sprint-06` para
-consultar os outputs ou rode `node infrastructure/catch-up/tests/aws-ready-for-sprint-06.mjs`
+consultar os outputs ou rode `node infrastructure/catch-up/tests/aws-ready-for-sprints-06-07.mjs 06`
 com as mesmas variáveis para verificar o state, a distribuição e a publicação.
 `destroy ready-for-sprint-06` remove as stacks do catch-up DynamoDB, mas preserva
 o bucket de state, os artefatos e o provider OIDC compartilhado. Se o bucket de

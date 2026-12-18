@@ -1,7 +1,7 @@
 # Sprint 5 · Terraform: backend remoto no S3, CDN e domínio customizado
 
 Para a [Sprint 6 no Residência App](https://residenciapp.devopsnanuvem.com/?sprint=6),
-configure primeiro a [role de provisionamento do backend](access/BACKEND.md).
+configure primeiro a [role de provisionamento do backend](../iam/terraform/backend.md).
 Ela não é de leitura e não reutiliza a policy web da Sprint 5.
 
 Para a implementação do backend,
@@ -46,7 +46,7 @@ CNAMEs ficam em `acm.validation.tf`, sem um `locals.tf` separado.
 
 ## Como preencher o esqueleto
 
-Antes de `init`, siga [Acesso do Terraform](access/README.md): o administrador
+Antes de `init`, siga [Acesso do Terraform](../iam/terraform/README.md): o administrador
 prepara a role limitada e você configura o perfil `residencia-terraform`.
 Use esse perfil no provider, no backend S3 e na publicação; nunca o administrativo.
 Antes de provisionar cada etapa, confira a identidade e revise o acesso necessário.

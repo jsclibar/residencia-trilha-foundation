@@ -1,5 +1,5 @@
 // Teste real e opt-in: cria uma role temporária e UMA tabela; remove ambos.
-// node aws-provisioning-smoke.mjs --run --profile <ADMIN_PROFILE> --account <ACCOUNT>
+// node infrastructure/iam/tests/terraform-backend-smoke.mjs --run --profile <ADMIN_PROFILE> --account <ACCOUNT>
 import assert from 'node:assert/strict';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {existsSync,mkdtempSync,readFileSync,writeFileSync,readdirSync,unlinkSync} from 'node:fs';
@@ -26,7 +26,7 @@ const caller=JSON.parse(aws(['sts','get-caller-identity']));
 assert.equal(caller.Account,account,'Conta autenticada diferente da conta autorizada.');
 const operator=process.argv.includes('--operator-arn')?argument('--operator-arn'):caller.Arn;
 assert.match(operator,new RegExp(`^arn:aws:iam::${account}:(user|role)/`),'Informe --operator-arn IAM se a origem for uma sessão STS/SSO.');
-const render=name=>readFileSync(new URL(name,import.meta.url),'utf8')
+const render=name=>readFileSync(new URL('../terraform/'+name,import.meta.url),'utf8')
   .replaceAll('<YOUR_ACCOUNT>',account).replaceAll('<YOUR_OPERATOR_ARN>',operator)
   .replaceAll('<YOUR_STATE_BUCKET>','unused-state-'+suffix)
   .replaceAll('<YOUR_IMAGES_BUCKET>','unused-images-'+suffix);

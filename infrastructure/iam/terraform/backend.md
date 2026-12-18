@@ -23,9 +23,9 @@ Use policies inline por função, limitadas ao seu trabalho.
 Na raiz do clone, o administrador executa:
 
 ```bash
-aws iam create-policy --policy-name ResidenciaBackendRuntimeBoundary --policy-document file://infrastructure/terraform/access/backend-runtime-boundary.json --profile "<YOUR_ADMIN_PROFILE>"
-aws iam create-role --role-name ResidenciaBackendTerraformProvisioner --assume-role-policy-document file://infrastructure/terraform/access/trust-policy.json --max-session-duration 3600 --profile "<YOUR_ADMIN_PROFILE>"
-aws iam put-role-policy --role-name ResidenciaBackendTerraformProvisioner --policy-name ResidenciaSprint06 --policy-document file://infrastructure/terraform/access/backend-permissions-policy.json --profile "<YOUR_ADMIN_PROFILE>"
+aws iam create-policy --policy-name ResidenciaBackendRuntimeBoundary --policy-document file://infrastructure/iam/terraform/backend-runtime-boundary.json --profile "<YOUR_ADMIN_PROFILE>"
+aws iam create-role --role-name ResidenciaBackendTerraformProvisioner --assume-role-policy-document file://infrastructure/iam/terraform/trust-policy.json --max-session-duration 3600 --profile "<YOUR_ADMIN_PROFILE>"
+aws iam put-role-policy --role-name ResidenciaBackendTerraformProvisioner --policy-name ResidenciaSprint06 --policy-document file://infrastructure/iam/terraform/backend-permissions-policy.json --profile "<YOUR_ADMIN_PROFILE>"
 ```
 
 Se já existirem, revise-os e atualize pelo administrador; não recrie nem remova
@@ -124,7 +124,7 @@ Ele não testa o backend completo, o backend S3, a conexão MCP ou o fluxo Lambd
 Não cria as roles runtime nem a boundary, que exigem validação própria.
 
 ```bash
-node infrastructure/terraform/access/aws-provisioning-smoke.mjs --run --profile "<YOUR_ADMIN_PROFILE>" --account "<YOUR_ACCOUNT>"
+node infrastructure/iam/tests/terraform-backend-smoke.mjs --run --profile "<YOUR_ADMIN_PROFILE>" --account "<YOUR_ACCOUNT>"
 ```
 
 Para origem SSO, acrescente `--operator-arn "<YOUR_OPERATOR_ARN>"`.

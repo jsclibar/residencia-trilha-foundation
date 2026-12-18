@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {test} from 'node:test';
 
-const load=name=>JSON.parse(readFileSync(new URL(name,import.meta.url),'utf8'));
+const load=name=>JSON.parse(readFileSync(new URL('../terraform/'+name,import.meta.url),'utf8'));
 const policy=load('permissions-policy.json');
 const statement=id=>policy.Statement.find(s=>s.Sid===id);
 const values={

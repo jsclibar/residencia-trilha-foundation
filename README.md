@@ -17,11 +17,19 @@ residencia-trilha-foundation/
 └── infrastructure/
     ├── catch-up/                      # baselines cumulativos em CloudFormation
     │   ├── baselines/
-    │   └── components/
+    │   ├── components/
+    │   └── tests/
+    ├── iam/                           # roles e políticas AWS
+    │   ├── github-actions/            # deploy via OIDC
+    │   ├── terraform/                 # provisionamento do laboratório
+    │   └── tests/
     └── terraform/                     # IaC criada durante a trilha
         └── stacks/
             ├── 00-remote-backend-stack/ # base do bucket de state
-            └── 01-frontend-stack/      # base do frontend com CDN e domínio
+            ├── 01-frontend-stack/       # frontend com CDN e domínio
+            ├── 02-backend-stack/        # backend da aplicação
+            ├── 03-data-stack/           # rede e banco de dados
+            └── 04-deploy-stack/         # identidade e permissões de deploy
 ```
 
 Catch-up e Terraform possuem ciclos de vida diferentes. O catch-up entrega os
@@ -34,6 +42,7 @@ recursos seguindo o passo a passo do Residência App.
 | --- | --- | --- |
 | Entrar em uma sprint já iniciada | `infrastructure/catch-up` | CloudFormation |
 | Executar os desafios atuais | `site` e `backend` | Console da AWS e código da aplicação |
+| Configurar os acessos de deploy e provisionamento | [infrastructure/iam](infrastructure/iam/README.md) | AWS IAM |
 | Construir IaC quando ela entrar na trilha | `infrastructure/terraform` | Terraform |
 
 Os baselines são pontos de entrada do catch-up. As root stacks Terraform têm
@@ -174,9 +183,9 @@ VITE_COGNITO_CLIENT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxx
 VITE_API_URL=https://xxxxxxxxxx.execute-api.us-east-1.amazonaws.com/prod
 ```
 
-O arquivo [`site/.env.sprint-02.example`](site/.env.sprint-02.example) já contém
-esse modelo. Copie-o para `site/.env.production.local`, preencha os valores dos
-recursos criados no laboratório e gere um novo build.
+Copie [`site/.env.example`](site/.env.example) para `site/.env.production.local`.
+Troque `VITE_APP_MODE=mock` por `VITE_APP_MODE=production`, preencha os valores
+dos recursos criados no laboratório e gere um novo build.
 
 Depois da autenticação, todas as chamadas ao API Gateway enviam o ID token
 JWT no cabeçalho `Authorization: Bearer <token>`.
@@ -220,7 +229,7 @@ o bucket S3 da Sprint 1.
 
 Os workflows oficiais estão em `.github/workflows/frontend.yml` e
 `.github/workflows/backend.yml`. As policies IAM e o guia estão em
-[infrastructure/ci-cd](infrastructure/ci-cd/README.md). O plano está dividido em
+[infrastructure/iam/github-actions](infrastructure/iam/github-actions/README.md). O plano está dividido em
 configuração AWS/OIDC, pipeline do frontend e pipeline das três Lambdas.
 Configure as roles e Repository Variables antes de executar os workflows.
 Depois de publicados na main, eles executam nos pushes e por disparo manual.

@@ -4,7 +4,14 @@ set -euo pipefail
 
 backend_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repository_dir="$(cd "${backend_dir}/.." && pwd)"
-postgres_bin="${POSTGRES_BIN:-/opt/homebrew/opt/postgresql@16/bin}"
+postgres_bin="${POSTGRES_BIN:-}"
+if [[ -z "$postgres_bin" ]]; then
+  pg_ctl_path="$(command -v pg_ctl)" || {
+    echo "Adicione o PostgreSQL 16 ao PATH ou defina POSTGRES_BIN." >&2
+    exit 1
+  }
+  postgres_bin="$(dirname "$pg_ctl_path")"
+fi
 
 for command in initdb pg_ctl createdb psql; do
   [[ -x "${postgres_bin}/${command}" ]] || {
@@ -49,7 +56,7 @@ node_bundle="${test_root}/rds-seed.mjs"
   --outfile="$node_bundle" >/dev/null
 node "$node_bundle"
 
-dotnet run --project "${backend_dir}/tests/RdsOrderSmoke/RdsOrderSmoke.csproj" --configuration Release
+dotnet run --project "${backend_dir}/tests/rds-order-smoke/rds-order-smoke.csproj" --configuration Release
 
 processor_bundle="${test_root}/rds-process.mjs"
 "${backend_dir}/lambdas/03-order-processor-lambda/node_modules/.bin/esbuild" \

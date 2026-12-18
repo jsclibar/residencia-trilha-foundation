@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {test} from 'node:test';
-const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
+const read=name=>readFileSync(new URL('../terraform/'+name,import.meta.url),'utf8');
 const render=text=>text.replaceAll('<YOUR_ACCOUNT>','111122223333').replaceAll('<YOUR_IMAGES_BUCKET>','residencia-test-images').replaceAll('<YOUR_STATE_BUCKET>','residencia-test-state');
 const policy=JSON.parse(read('backend-permissions-policy.json'));
 

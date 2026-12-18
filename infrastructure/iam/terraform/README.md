@@ -6,7 +6,9 @@ administrativas no provider, no backend S3 ou nas ferramentas do agente.
 
 ## 1. Definir o escopo antes de provisionar
 
-Preencha os três JSONs desta pasta, substituindo os placeholders completos:
+Para a Sprint 5, preencha apenas `trust-policy.json`, `permissions-policy.json`
+e `operator-policy.json`. Os arquivos `backend-*.json` são usados no
+[guia da Sprint 6](backend.md). Substitua os placeholders completos:
 
 - `<YOUR_ACCOUNT>`: conta AWS do laboratório.
 - `<YOUR_OPERATOR_ARN>`: ARN IAM do usuário ou da role de origem na MESMA conta.
@@ -28,13 +30,13 @@ Na raiz do repositório, com os JSONs já preenchidos:
 aws sts get-caller-identity --profile "<YOUR_ADMIN_PROFILE>"
 aws iam create-role \
   --role-name ResidenciaTerraformProvisioner \
-  --assume-role-policy-document file://infrastructure/terraform/access/trust-policy.json \
+  --assume-role-policy-document file://infrastructure/iam/terraform/trust-policy.json \
   --max-session-duration 3600 \
   --profile "<YOUR_ADMIN_PROFILE>"
 aws iam put-role-policy \
   --role-name ResidenciaTerraformProvisioner \
   --policy-name ResidenciaSprint05 \
-  --policy-document file://infrastructure/terraform/access/permissions-policy.json \
+  --policy-document file://infrastructure/iam/terraform/permissions-policy.json \
   --profile "<YOUR_ADMIN_PROFILE>"
 ```
 
