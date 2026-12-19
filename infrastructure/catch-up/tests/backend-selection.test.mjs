@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-test('DynamoDB por padrao ate 06; 07 usa o PostgreSQL da stack 03 sem criar banco',()=>{
+test('DynamoDB por padrao ate 06; 07 usa o PostgreSQL da stack 04 sem criar banco',()=>{
   const directory=mkdtempSync(join(tmpdir(),'catchup-selection-'));
   const script=fileURLToPath(new URL('../bootstrap.sh',import.meta.url));
   // SAM simulado: este teste verifica selecao sem acessar AWS ou criar recursos.

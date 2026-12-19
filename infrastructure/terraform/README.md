@@ -17,7 +17,7 @@ e preencha cada arquivo pelos botões **Ver trecho Terraform**.
 
 ## Sprint 5: duas stacks e quinze arquivos
 
-Esta árvore mostra apenas a Sprint 5. Para as pastas 02, 03 e 04, veja
+Esta árvore mostra apenas a Sprint 5. Para as pastas 02, 03, 04 e 05, veja
 [a sequência das stacks](stacks/README.md).
 
 ```text

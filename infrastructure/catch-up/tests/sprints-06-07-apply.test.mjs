@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-for (const sprint of ['06', '07']) test(`${sprint} publica com a API criada; apenas 07 le outputs da stack 03`, () => {
+for (const sprint of ['06', '07']) test(`${sprint} publica com a API criada; apenas 07 le outputs da stack 04`, () => {
   const root = mkdtempSync(join(tmpdir(), `catchup-s${sprint}-apply-`));
   const original = fileURLToPath(new URL('../', import.meta.url));
   const scripts = join(root, 'infrastructure', 'catch-up');
@@ -24,7 +24,7 @@ for (const sprint of ['06', '07']) test(`${sprint} publica com a API criada; ape
     for (const command of ['dotnet', 'zip', 'sam', 'sleep']) executable(join(bin, command), 'exit 0\n');
     executable(join(bin, 'terraform'), `echo "terraform $*" >> "$TRACE"
 case "$*" in
-  -chdir=*/03-data-stack" output -json backend_database") echo "$DB_OUTPUT" ;;
+  -chdir=*/04-data-stack" output -json backend_database") echo "$DB_OUTPUT" ;;
   *) exit 99 ;;
 esac
 `);

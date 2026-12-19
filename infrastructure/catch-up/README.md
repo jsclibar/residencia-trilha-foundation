@@ -31,16 +31,18 @@ correta e publica o frontend já configurado para o ambiente criado.
 ## Entrada na Sprint 7: conectar a aplicação ao banco do exercício
 
 Se você já tem as stacks 01 e 02 em Terraform, siga o roteiro completo do App.
-Para testar só a camada de dados com a aplicação do catch-up:
+Para testar a rede e o banco com a aplicação do catch-up:
 
-1. Prepare o backend de state da stack 03 antes do exercício. Se já existe
-   um bucket de state, use uma chave exclusiva. Não dependa do bucket que o
-   catch-up cria depois para as outras stacks.
-2. Na `infrastructure/terraform/stacks/03-data-stack`, conclua o exercício de
-   redes, PostgreSQL e Proxy. Aplique o Terraform e execute `migrate` e `check`
-   pela Lambda de schema da Sprint 7. A senha fica no Secrets Manager.
-3. Confira se `terraform output -json backend_database` retorna `subnets`,
-   `sg`, `host` e `secret_arn`. Use o mesmo workspace e mantenha acesso ao state.
+1. Prepare o bucket de state antes do exercício. Use chaves distintas em
+   `residencia-foundation/`: `03-network-stack.tfstate` e `04-data-stack.tfstate`.
+   Não dependa do bucket que o catch-up cria depois.
+2. Em `infrastructure/terraform/stacks/03-network-stack`, implemente e aplique a rede.
+   Exporte `network` com as subnets e os grupos de segurança. Siga o plano do App
+   para gerar `../04-data-stack/network.auto.tfvars.json` fora do Git.
+3. Em `04-data-stack`, use `var.network` para criar o PostgreSQL, o Proxy e a Lambda
+   de schema. Aplique e execute `migrate` e `check`. Confirme que
+   `terraform output -json backend_database` retorna `subnets`, `sg`, `host` e
+   `secret_arn`. Mantenha o acesso ao state da 04 no mesmo workspace.
 4. Volte à raiz do repositório. Use os pré-requisitos da Sprint 6, mais
    Terraform e jq. O comando `plan` só valida os templates locais.
 
@@ -66,7 +68,8 @@ DynamoDB. O CloudFormation continua responsável pela aplicação.
 
 Use as URLs **Frontend** e **API** do resultado. Teste login, produto com
 imagem, pedido e baixa de estoque. Para desmontar, remova primeiro o catch-up
-com `destroy ready-for-sprint-07` e depois a stack 03 pelo Terraform.
+com `destroy ready-for-sprint-07`. Após liberar as interfaces das funções,
+remova a 04 pelo Terraform e, por último, a 03.
 O destroy do catch-up não encerra os custos do banco, Proxy e endpoints.
 Um catch-up 07 antigo que seja dono do RDS não será convertido ou apagado
 automaticamente. Nesse caso, use outro prefixo e revise o ambiente anterior.

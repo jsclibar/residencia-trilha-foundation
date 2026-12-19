@@ -28,8 +28,9 @@ residencia-trilha-foundation/
             ├── 00-remote-backend-stack/ # base do bucket de state
             ├── 01-frontend-stack/       # frontend com CDN e domínio
             ├── 02-backend-stack/        # backend da aplicação
-            ├── 03-data-stack/           # rede e banco de dados
-            └── 04-deploy-stack/         # identidade e permissões de deploy
+            ├── 03-network-stack/        # VPC, rotas, grupos e endpoints
+            ├── 04-data-stack/           # PostgreSQL, RDS Proxy e schema
+            └── 05-deploy-stack/         # identidade e permissões de deploy
 ```
 
 Catch-up e Terraform possuem ciclos de vida diferentes. O catch-up entrega os
@@ -243,6 +244,6 @@ DynamoDB é o padrão até a entrada 06. Nas entradas 04 a 06, RDS/Proxy só sã
 `CATCH_UP_DATA_SOURCE=rds` e uma versão PostgreSQL explícita; não são necessários
 para preparar as permissões AWS das pipelines.
 Na [entrada 07](infrastructure/catch-up/README.md), o catch-up conecta a aplicação
-ao PostgreSQL da `03-data-stack` sem criar outro banco ou rede.
+ao PostgreSQL da `04-data-stack` sem criar outro banco ou rede.
 O comando `plan` valida localmente; `apply` cria/atualiza recursos pagos e
 precisa ser executado conscientemente na conta do laboratório.

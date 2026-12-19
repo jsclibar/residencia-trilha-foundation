@@ -13,7 +13,7 @@ Baseline disponivel:
   ready-for-sprint-04  Prepara o resultado funcional da Sprint 3 (DynamoDB por padrao)
   ready-for-sprint-05  Prepara a Sprint 4 (DynamoDB + OIDC/roles das pipelines)
   ready-for-sprint-06  Prepara as Sprints 1 a 5 via CloudFormation, sem executar pipelines
-  ready-for-sprint-07  Conecta a aplicacao ao PostgreSQL da 03-data-stack, sem criar RDS
+  ready-for-sprint-07  Conecta a aplicacao ao PostgreSQL da 04-data-stack, sem criar RDS
 
 Alias temporario:
   sprint-01            Compatibilidade com a primeira versao do script
@@ -118,17 +118,17 @@ creates_rds() {
 }
 
 read_sprint07_database() {
-  local dir="${repository_dir}/infrastructure/terraform/stacks/03-data-stack"
+  local dir="${repository_dir}/infrastructure/terraform/stacks/04-data-stack"
   local db proxy
-  command -v jq >/dev/null || fail "Instale jq para ler os outputs da stack 03"
-  command -v terraform >/dev/null || fail "Instale Terraform para ler os outputs da stack 03"
+  command -v jq >/dev/null || fail "Instale jq para ler os outputs da stack 04"
+  command -v terraform >/dev/null || fail "Instale Terraform para ler os outputs da stack 04"
   db="$(terraform -chdir="$dir" output -json backend_database)" ||
-    fail "Conclua o terraform apply da 03-data-stack com o output backend_database antes do catch-up."
+    fail "Conclua o terraform apply da 04-data-stack com o output backend_database antes do catch-up."
   jq -e --arg prefix "arn:aws:secretsmanager:$region:$CATCH_UP_EXPECTED_ACCOUNT_ID:secret:" '
     (.subnets | type == "array" and length == 2 and (unique | length == 2) and all(.[]; test("^subnet-[a-f0-9]+$"))) and
     (.sg | test("^sg-[a-f0-9]+$")) and (.host | test("^[a-zA-Z0-9.-]+$")) and
     (.secret_arn | startswith($prefix))' <<< "$db" >/dev/null ||
-    fail "Confira backend_database da stack 03, a conta e a regiao."
+    fail "Confira backend_database da stack 04, a conta e a regiao."
   db_subnets="$(jq -r '.subnets | join(",")' <<< "$db")"
   db_sg="$(jq -r .sg <<< "$db")"
   db_host="$(jq -r .host <<< "$db")"
@@ -137,10 +137,10 @@ read_sprint07_database() {
     jq -er --arg host "$db_host" --arg secret "$db_secret" '
       .DBProxies[] | select(.Endpoint == $host and .Status == "available" and
       .EngineFamily == "POSTGRESQL" and any(.Auth[]; .SecretArn == $secret)) | .DBProxyName')" ||
-    fail "Proxy PostgreSQL da stack 03 ausente, indisponivel ou com secret diferente."
+    fail "Proxy PostgreSQL da stack 04 ausente, indisponivel ou com secret diferente."
   aws rds describe-db-proxy-targets --db-proxy-name "$proxy" --output json "${aws_args[@]}" |
     jq -e 'any(.Targets[]; .TargetHealth.State == "AVAILABLE")' >/dev/null ||
-    fail "Aguarde o banco da stack 03 ficar AVAILABLE no Proxy."
+    fail "Aguarde o banco da stack 04 ficar AVAILABLE no Proxy."
 }
 
 prepare_pipeline_identity() {
@@ -662,7 +662,7 @@ case "$action" in
     fi
     echo "Validacao local apenas; nao cria change set nem consulta drift."
     if creates_rds; then echo 'ATENCAO: opt-in RDS selecionado; RDS/Proxy/endpoints geram custos.'; fi
-    if [[ "$baseline" == ready-for-sprint-07 ]]; then echo 'CreateRds=false: usar o Proxy e a rede da 03-data-stack.'; fi
+    if [[ "$baseline" == ready-for-sprint-07 ]]; then echo 'CreateRds=false: usar a rede da 03-network-stack e o Proxy da 04-data-stack.'; fi
     ;;
   apply)
     if [[ "$baseline" == ready-for-sprint-0[67] ]]; then
