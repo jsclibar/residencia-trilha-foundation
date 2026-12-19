@@ -2,7 +2,7 @@ resource "aws_s3_bucket" "this" {
   bucket = var.state_bucket.name
 
   lifecycle {
-    prevent_destroy = true
+    prevent_destroy = false
   }
 }
 
