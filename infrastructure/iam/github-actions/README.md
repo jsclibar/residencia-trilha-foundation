@@ -1,7 +1,7 @@
 # Sprint 4 — entrega contínua em três fases
 
 Os workflows oficiais ficam em `.github/workflows/frontend.yml` e
-`.github/workflows/backend.yml`. As policies IAM ficam em `infrastructure/ci-cd/`.
+`.github/workflows/backend.yml`. As policies IAM ficam em `infrastructure/iam/github-actions/`.
 Configure as roles e Repository Variables antes de executar as pipelines.
 Depois de publicados na main, os workflows executam a cada push nessa branch
 ou por execução manual. Não use access keys permanentes.
@@ -36,7 +36,7 @@ não troque a configuração de um repositório compartilhado para contornar o e
 
 ## 2. Pipeline do frontend
 
-Workflow oficial: [frontend.yml](../../.github/workflows/frontend.yml).
+Workflow oficial: [frontend.yml](../../../.github/workflows/frontend.yml).
 
 Repository Variables: `AWS_REGION`, `AWS_ROLE_ARN`, `FRONTEND_BUCKET`,
 `CLOUDFRONT_DISTRIBUTION_ID`, `FRONTEND_URL`, `VITE_AWS_REGION`,
@@ -55,7 +55,7 @@ por último; para este laboratório, mantemos os assets antigos e usamos no-cach
 
 ## 3. Pipeline do backend
 
-Workflow oficial: [backend.yml](../../.github/workflows/backend.yml).
+Workflow oficial: [backend.yml](../../../.github/workflows/backend.yml).
 
 Executa em push na main ou manualmente por `workflow_dispatch`, selecionando
 a main. Não executa no PR. Build e Deploy ficam separados por um artefato.
@@ -91,10 +91,11 @@ ou schema é outro procedimento revisado, não uma permissão extra nessa role.
 
 ### SAM e catch-up
 
-O template [marketplace-backend-rds.yaml](../catch-up/components/marketplace-backend-rds.yaml)
+O template [marketplace-backend-rds.yaml](../../catch-up/components/marketplace-backend-rds.yaml)
 define o opcional SQL, incluindo integrações API/SQS e acesso ao Proxy.
-O [bootstrap](../catch-up/README.md) usa DynamoDB por padrão; somente
-`CATCH_UP_DATA_SOURCE=rds` cria RDS/Proxy e inicializa o SQL.
+Até a entrada 06, o [bootstrap](../../catch-up/README.md) usa DynamoDB por padrão;
+nas entradas 04 a 06, `CATCH_UP_DATA_SOURCE=rds` cria RDS/Proxy e inicializa o SQL.
+Na entrada 07, o banco e o Proxy são sempre os da `03-data-stack`.
 SAM não importa automaticamente recursos manuais.
 Se você fez a Sprint 3 pelo console, use os nomes existentes na pipeline; não
 rode catch-up por cima deles. Nos baselines 04/05, `CATCH_UP_RESOURCE_PREFIX`
@@ -105,7 +106,7 @@ Para começar a Sprint 5 sem implementar manualmente a Sprint 4, use o baseline
 `ready-for-sprint-05`: além do backend DynamoDB padrão, ele prepara o provider OIDC (ou reutiliza
 o existente), as duas roles restritas e os valores das Repository Variables.
 Os workflows já estão em `.github/workflows/`; o catch-up não os executa nem
-configura o GitHub automaticamente. Siga as instruções do [catch-up](../catch-up/README.md).
+configura o GitHub automaticamente. Siga as instruções do [catch-up](../../catch-up/README.md).
 
 Após publicar código por pipeline, reaplicar o template SAM pode republicar os
 ZIPs locais e sobrescrever essa release. Revise sempre antes de reaplicar.

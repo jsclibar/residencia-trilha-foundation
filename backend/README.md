@@ -137,7 +137,8 @@ O schema versionado está em `backend/sql/001_marketplace.sql`. Aplique-o de um
 cliente `psql` com acesso à VPC. O banco e o Proxy permanecem privados.
 
 Para validar localmente o schema e os três adapters RDS com um PostgreSQL 16
-isolado, execute `./backend/test-rds-local.sh`. O teste usa uma credencial local
+isolado, adicione os binários do PostgreSQL ao `PATH` ou indique a pasta em
+`POSTGRES_BIN`. Execute `./backend/test-rds-local.sh`. O teste usa uma credencial local
 somente quando `ALLOW_LOCAL_DB_SECRET=true`; essa opção não deve ser configurada
 nas Lambdas publicadas, que continuam exigindo `DB_SECRET_ARN`.
 

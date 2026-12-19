@@ -12,6 +12,8 @@ Baseline disponivel:
   ready-for-sprint-03  Prepara o resultado funcional da Sprint 2
   ready-for-sprint-04  Prepara o resultado funcional da Sprint 3 (DynamoDB por padrao)
   ready-for-sprint-05  Prepara a Sprint 4 (DynamoDB + OIDC/roles das pipelines)
+  ready-for-sprint-06  Prepara as Sprints 1 a 5 via CloudFormation, sem executar pipelines
+  ready-for-sprint-07  Conecta a aplicacao ao PostgreSQL da 03-data-stack, sem criar RDS
 
 Alias temporario:
   sprint-01            Compatibilidade com a primeira versao do script
@@ -22,9 +24,10 @@ Variaveis opcionais:
   CATCH_UP_STACK_PREFIX  Prefixo das stacks (padrao: residencia-foundation-catch-up)
   CATCH_UP_ARTIFACTS_BUCKET  Bucket de pacotes das Lambdas (opcional)
   CATCH_UP_RESOURCE_PREFIX  Prefixo de Lambdas/imagens (padrao: residencia-fdn)
-  CATCH_UP_DATA_SOURCE      dynamodb (padrao) ou rds (opt-in, somente baselines 04/05)
-  CATCH_UP_GITHUB_REPO     OWNER/REPO do fork (obrigatorio para apply do baseline 05)
-  CATCH_UP_GITHUB_SUB      Subject OIDC exato do fork, restrito a main (baseline 05)
+  CATCH_UP_DATA_SOURCE      dynamodb (padrao) ou rds (opt-in, baselines 04/05/06); ignorado no 07
+  CATCH_UP_GITHUB_REPO     OWNER/REPO do fork (obrigatorio para apply de 05/06/07)
+  CATCH_UP_GITHUB_SUB      Subject OIDC exato do fork, restrito a main (05/06/07)
+  CATCH_UP_EXPECTED_ACCOUNT_ID  Conta AWS esperada (obrigatoria no apply/destroy de 06/07)
 
 Exemplos:
   AWS_PROFILE=aluno ./infrastructure/catch-up/bootstrap.sh apply ready-for-sprint-02
@@ -62,7 +65,12 @@ baseline_path="${script_dir}/baselines/${baseline}.yaml"
 region="${AWS_REGION:-${AWS_DEFAULT_REGION:-us-east-1}}"
 stack_prefix="${CATCH_UP_STACK_PREFIX:-residencia-foundation-catch-up}"
 artifacts_bucket="${CATCH_UP_ARTIFACTS_BUCKET:-}"
-resource_prefix="${CATCH_UP_RESOURCE_PREFIX:-residencia-fdn}"
+resource_prefix="${CATCH_UP_RESOURCE_PREFIX:-}"
+if [[ -z "$resource_prefix" && "$baseline" == ready-for-sprint-0[67] ]]; then
+  # Lambdas e imagens usam nomes fisicos independentes do nome da stack.
+  resource_prefix="rf-s${baseline##*-}-$(printf '%s' "$stack_prefix" | cksum | awk '{print $1}')"
+fi
+resource_prefix="${resource_prefix:-residencia-fdn}"
 data_source="${CATCH_UP_DATA_SOURCE:-dynamodb}"
 existing_oidc_provider=""
 
@@ -70,8 +78,11 @@ existing_oidc_provider=""
 [[ "$stack_prefix" =~ ^[a-z][a-z0-9-]{1,35}$ ]] || fail "prefixo invalido: use 2 a 36 caracteres minusculos, numeros e hifens"
 [[ "$resource_prefix" =~ ^[a-z][a-z0-9-]{1,23}$ ]] || fail "CATCH_UP_RESOURCE_PREFIX invalido: use 2 a 24 caracteres minusculos, numeros e hifens"
 [[ "$data_source" == dynamodb || "$data_source" == rds ]] || fail "CATCH_UP_DATA_SOURCE deve ser dynamodb ou rds"
-if [[ "$data_source" == rds && "$baseline" != ready-for-sprint-04 && "$baseline" != ready-for-sprint-05 ]]; then
-  fail "RDS e opt-in somente nos baselines ready-for-sprint-04 e ready-for-sprint-05"
+if [[ "$baseline" == ready-for-sprint-07 ]]; then
+  # Na Sprint 7, usar o PostgreSQL nao significa provisionar outro banco.
+  data_source=rds
+elif [[ "$data_source" == rds && "$baseline" != ready-for-sprint-0[456] ]]; then
+  fail "Criacao de RDS somente por opt-in nos baselines 04, 05 e 06"
 fi
 export AWS_PAGER=''
 
@@ -100,6 +111,36 @@ fi
 
 uses_rds() {
   [[ "$data_source" == rds ]]
+}
+
+creates_rds() {
+  uses_rds && [[ "$baseline" == ready-for-sprint-0[456] ]]
+}
+
+read_sprint07_database() {
+  local dir="${repository_dir}/infrastructure/terraform/stacks/03-data-stack"
+  local db proxy
+  command -v jq >/dev/null || fail "Instale jq para ler os outputs da stack 03"
+  command -v terraform >/dev/null || fail "Instale Terraform para ler os outputs da stack 03"
+  db="$(terraform -chdir="$dir" output -json backend_database)" ||
+    fail "Conclua o terraform apply da 03-data-stack com o output backend_database antes do catch-up."
+  jq -e --arg prefix "arn:aws:secretsmanager:$region:$CATCH_UP_EXPECTED_ACCOUNT_ID:secret:" '
+    (.subnets | type == "array" and length == 2 and (unique | length == 2) and all(.[]; test("^subnet-[a-f0-9]+$"))) and
+    (.sg | test("^sg-[a-f0-9]+$")) and (.host | test("^[a-zA-Z0-9.-]+$")) and
+    (.secret_arn | startswith($prefix))' <<< "$db" >/dev/null ||
+    fail "Confira backend_database da stack 03, a conta e a regiao."
+  db_subnets="$(jq -r '.subnets | join(",")' <<< "$db")"
+  db_sg="$(jq -r .sg <<< "$db")"
+  db_host="$(jq -r .host <<< "$db")"
+  db_secret="$(jq -r .secret_arn <<< "$db")"
+  proxy="$(aws rds describe-db-proxies --output json "${aws_args[@]}" |
+    jq -er --arg host "$db_host" --arg secret "$db_secret" '
+      .DBProxies[] | select(.Endpoint == $host and .Status == "available" and
+      .EngineFamily == "POSTGRESQL" and any(.Auth[]; .SecretArn == $secret)) | .DBProxyName')" ||
+    fail "Proxy PostgreSQL da stack 03 ausente, indisponivel ou com secret diferente."
+  aws rds describe-db-proxy-targets --db-proxy-name "$proxy" --output json "${aws_args[@]}" |
+    jq -e 'any(.Targets[]; .TargetHealth.State == "AVAILABLE")' >/dev/null ||
+    fail "Aguarde o banco da stack 03 ficar AVAILABLE no Proxy."
 }
 
 prepare_pipeline_identity() {
@@ -132,7 +173,9 @@ prepare_pipeline_identity() {
 
 component_stack_name() {
   local component="$1"
-  if [[ "$component" == "web-edge" ]]; then
+  if [[ "$baseline" == ready-for-sprint-0[67] ]]; then
+    echo "${stack_prefix}-s${baseline##*-}-${component}"
+  elif [[ "$component" == "web-edge" ]]; then
     # Mantem compatibilidade com a stack criada pela primeira versao do catch-up.
     echo "${stack_prefix}-sprint-01"
   else
@@ -270,7 +313,12 @@ apply_component() {
   if [[ "$component" == marketplace-backend ]] && uses_rds; then
     template_path="${script_dir}/components/marketplace-backend-rds.yaml"
     deploy_template="$template_path"
-    parameters+=("PostgresVersion=$CATCH_UP_POSTGRES_VERSION")
+    if creates_rds; then
+      parameters+=("CreateRds=true" "PostgresVersion=$CATCH_UP_POSTGRES_VERSION" "PrivateSubnets=" "LambdaSecurityGroup=")
+    else
+      parameters+=("CreateRds=false" "PrivateSubnets=$db_subnets" "LambdaSecurityGroup=$db_sg"
+        "ProxyEndpoint=$db_host" "SecretArn=$db_secret")
+    fi
   fi
   if [[ "$component" == marketplace-backend ]]; then parameters+=("ResourceNamePrefix=$resource_prefix"); fi
 
@@ -400,7 +448,9 @@ show_status() {
   local status
 
   echo "Baseline: $baseline"
-  echo "Backend solicitado: $data_source (RDS somente com CATCH_UP_DATA_SOURCE=rds)"
+  if grep -qx "marketplace-backend" <<< "$components"; then
+    echo "Backend solicitado: $data_source"
+  fi
   while IFS= read -r component; do
     stack_name="$(component_stack_name "$component")"
     status="$(aws cloudformation describe-stacks \
@@ -414,6 +464,19 @@ show_status() {
   if grep -qx "web-edge" <<< "$components"; then
     stack_name="$(component_stack_name web-edge)"
     echo "Frontend: $(stack_output "$stack_name" FrontendUrl)"
+    if [[ "$baseline" == ready-for-sprint-0[67] ]]; then
+      echo "Bucket web: $(stack_output "$stack_name" FrontendBucketName)"
+      echo "Distribuicao CloudFront: $(stack_output "$stack_name" CloudFrontDistributionId)"
+    fi
+  fi
+  if grep -qx "remote-state" <<< "$components"; then
+    stack_name="$(component_stack_name remote-state)"
+    echo "Bucket de state: $(stack_output "$stack_name" StateBucketName)"
+    echo "Regiao do backend S3: $(stack_output "$stack_name" StateBucketRegion)"
+    if [[ "$baseline" != ready-for-sprint-07 ]]; then
+      echo "Chave Terraform da stack 02: $(stack_output "$stack_name" StateKey)"
+      echo "No backend S3 da stack 02, use encrypt = true e use_lockfile = true."
+    fi
   fi
   if grep -qx "marketplace-backend" <<< "$components"; then
     stack_name="$(component_stack_name marketplace-backend)"
@@ -548,11 +611,39 @@ destroy_component() {
     bucket_name="$(stack_output "$stack_name" FrontendBucketName)"
     echo "Removendo os arquivos do bucket..."
     aws s3 rm "s3://${bucket_name}" --recursive "${aws_args[@]}"
+  elif [[ "$component" == remote-state ]]; then
+    echo "O bucket de state $(stack_output "$stack_name" StateBucketName) e seus dados serao preservados."
   fi
 
   echo "Removendo o componente $component..."
   run_with_stack_events "$stack_name" \
     delete_stack_and_wait "$stack_name"
+}
+
+assert_catch_up_scope() {
+  local account component stack_name details tags
+  : "${CATCH_UP_EXPECTED_ACCOUNT_ID:?Informe a conta que deve receber o laboratorio}"
+  account="$(aws sts get-caller-identity --query Account --output text "${aws_args[@]}")"
+  [[ "$account" == "$CATCH_UP_EXPECTED_ACCOUNT_ID" ]] || fail "Conta diferente da esperada"
+  while IFS= read -r component; do
+    stack_name="$(component_stack_name "$component")"
+    if details="$(aws cloudformation describe-stacks --stack-name "$stack_name" \
+      --query "Stacks[0].Tags[?Key=='ManagedBy' || Key=='Baseline' || Key=='Component'].[Key,Value]" \
+      --output text "${aws_args[@]}" 2>&1)"; then
+      for tags in $'ManagedBy\tresidencia-catch-up' "$(printf 'Baseline\t%s' "$baseline")" "$(printf 'Component\t%s' "$component")"; do
+        grep -Fxq "$tags" <<< "$details" || fail "Stack $stack_name nao pertence a este catch-up"
+      done
+      if [[ "$baseline" == ready-for-sprint-07 && "$component" == marketplace-backend ]]; then
+        # Uma atualizacao condicional removeria o RDS de um catch-up 07 antigo.
+        local owned_proxy
+        owned_proxy="$(stack_output "$stack_name" DatabaseProxyName)" || fail "Falha ao conferir o banco anterior."
+        [[ "$owned_proxy" == None || -z "$owned_proxy" ]] ||
+          fail "O CloudFormation ja gerencia o RDS deste ambiente. Use outro prefixo; nenhum recurso sera alterado."
+      fi
+    else
+      [[ "$details" == *"Stack with id $stack_name does not exist"* ]] || fail "$details"
+    fi
+  done <<< "$components"
 }
 
 case "$action" in
@@ -564,24 +655,35 @@ case "$action" in
       sam validate --lint --region "$region" --template-file "$template"
       echo "Componente: $component; stack: $(component_stack_name "$component")"
     done <<< "$components"
-    echo "Backend: $data_source. Validacao local apenas; nao cria change set nem consulta drift."
-    if uses_rds; then echo 'ATENCAO: opt-in RDS selecionado; RDS/Proxy/endpoints geram custos.'; fi
+    if [[ "$baseline" == ready-for-sprint-0[67] ]]; then
+      echo "Sprint ${baseline##*-0}: state remoto, frontend HTTPS, backend $data_source e IAM/OIDC na AWS. Sem terraform apply ou execucao de pipelines."
+    else
+      echo "Backend: $data_source."
+    fi
+    echo "Validacao local apenas; nao cria change set nem consulta drift."
+    if creates_rds; then echo 'ATENCAO: opt-in RDS selecionado; RDS/Proxy/endpoints geram custos.'; fi
+    if [[ "$baseline" == ready-for-sprint-07 ]]; then echo 'CreateRds=false: usar o Proxy e a rede da 03-data-stack.'; fi
     ;;
   apply)
-    aws sts get-caller-identity "${aws_args[@]}" >/dev/null
-    if [[ "$baseline" == ready-for-sprint-04 || "$baseline" == ready-for-sprint-05 ]]; then
+    if [[ "$baseline" == ready-for-sprint-0[67] ]]; then
+      assert_catch_up_scope
+    else
+      aws sts get-caller-identity "${aws_args[@]}" >/dev/null
+    fi
+    if [[ "$baseline" == ready-for-sprint-04 || "$baseline" == ready-for-sprint-05 || "$baseline" == ready-for-sprint-0[67] ]]; then
       for dependency in node npm dotnet zip sam; do command -v "$dependency" >/dev/null || fail "Falta $dependency"; done
       [[ "$(node -p 'process.versions.node.split(".")[0]')" == 24 ]] || fail "Use Node.js 24"
       : "${CATCH_UP_EXPECTED_ACCOUNT_ID:?Informe a conta que deve receber o laboratorio}"
       [[ "$(aws sts get-caller-identity --query Account --output text "${aws_args[@]}")" == "$CATCH_UP_EXPECTED_ACCOUNT_ID" ]] || fail "Conta diferente da esperada"
-      if uses_rds; then
+      if creates_rds; then
         : "${CATCH_UP_POSTGRES_VERSION:?Informe uma versao PostgreSQL 16 suportada por RDS Proxy na regiao}"
         [[ "$CATCH_UP_POSTGRES_VERSION" == 16.* ]] || fail "Use PostgreSQL 16"
         [[ "$(aws rds describe-db-engine-versions --engine postgres --engine-version "$CATCH_UP_POSTGRES_VERSION" --query 'DBEngineVersions[0].EngineVersion' --output text "${aws_args[@]}")" == "$CATCH_UP_POSTGRES_VERSION" ]] || fail "Versao indisponivel na regiao"
       fi
       bash "$0" plan "$baseline"
+      if [[ "$baseline" == ready-for-sprint-07 ]]; then read_sprint07_database; fi
     fi
-    if [[ "$baseline" == ready-for-sprint-05 ]]; then prepare_pipeline_identity; fi
+    if grep -qx "pipeline-identity" <<< "$components"; then prepare_pipeline_identity; fi
     # Mudar o default nao pode remover um RDS ja existente por acidente.
     if ! uses_rds && grep -qx "marketplace-backend" <<< "$components"; then
       database="$(stack_output "$(component_stack_name marketplace-backend)" DatabaseProxyEndpoint 2>/dev/null || true)"
@@ -592,7 +694,7 @@ case "$action" in
     done <<< "$components"
     assert_baseline_ready
 
-    if uses_rds; then initialize_schema; fi
+    if creates_rds; then initialize_schema; fi
 
     if [[ "$publish_frontend" == "true" ]]; then
       grep -qx "web-edge" <<< "$components" || fail \
@@ -610,9 +712,13 @@ case "$action" in
     show_status
     ;;
   destroy)
+    if [[ "$baseline" == ready-for-sprint-0[67] ]]; then
+      assert_catch_up_scope
+    else
+      aws sts get-caller-identity "${aws_args[@]}" >/dev/null
+    fi
     database="$(stack_output "$(component_stack_name marketplace-backend)" DatabaseProxyEndpoint 2>/dev/null || true)"
-    if uses_rds || [[ -n "$database" && "$database" != None ]]; then fail "Ambiente RDS: remocao automatica bloqueada. Revise snapshots, buckets e dados conforme README."; fi
-    aws sts get-caller-identity "${aws_args[@]}" >/dev/null
+    if creates_rds || [[ -n "$database" && "$database" != None ]]; then fail "Ambiente RDS: remocao automatica bloqueada. Revise snapshots, buckets e dados conforme README."; fi
     while IFS= read -r component; do
       destroy_component "$component"
     done < <(printf '%s\n' "$components" | awk '{ line[NR] = $0 } END { for (i = NR; i >= 1; i--) print line[i] }')

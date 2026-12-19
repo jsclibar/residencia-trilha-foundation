@@ -1,0 +1,8 @@
+name: ready-for-sprint-07
+description: Aplicacao via CloudFormation conectada ao PostgreSQL da 03-data-stack, sem criar rede ou RDS
+components:
+  - remote-state
+  - web-edge
+  - marketplace-backend
+  - pipeline-identity
+publish_frontend: true

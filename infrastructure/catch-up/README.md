@@ -12,18 +12,108 @@ catch-up/
 │   ├── ready-for-sprint-02.yaml     # seleciona o resultado da Sprint 1
 │   ├── ready-for-sprint-03.yaml     # seleciona o resultado da Sprint 2
 │   ├── ready-for-sprint-04.yaml     # seleciona o resultado da Sprint 3
-│   └── ready-for-sprint-05.yaml     # seleciona a Sprint 4, incluindo IAM/OIDC
+│   ├── ready-for-sprint-05.yaml     # seleciona a Sprint 4, incluindo IAM/OIDC
+│   ├── ready-for-sprint-06.yaml     # prepara até a Sprint 5 com CloudFormation
+│   └── ready-for-sprint-07.yaml     # prepara até a Sprint 6 com CloudFormation
 ├── components/                      # capacidades reutilizáveis
 │   ├── web-edge.yaml                # S3 e CloudFront
 │   ├── marketplace-backend.yaml     # Cognito, API, Lambdas, DynamoDB e SQS
 │   ├── marketplace-backend-rds.yaml # VPC, endpoints, RDS e Proxy
-│   └── pipeline-identity.yaml       # OIDC e roles de deploy
+│   ├── pipeline-identity.yaml       # OIDC e roles de deploy
+│   └── remote-state.yaml            # S3 privado e versionado para o Terraform
 └── bootstrap.sh                     # aplica os componentes do baseline
 ```
 
 Um baseline representa o ambiente necessário para entrar em uma sprint. Quando
 um baseline possui mais de um componente, o bootstrap aplica todos na ordem
 correta e publica o frontend já configurado para o ambiente criado.
+
+## Entrada na Sprint 7: conectar a aplicação ao banco do exercício
+
+Se você já tem as stacks 01 e 02 em Terraform, siga o roteiro completo do App.
+Para testar só a camada de dados com a aplicação do catch-up:
+
+1. Prepare o backend de state da stack 03 antes do exercício. Se já existe
+   um bucket de state, use uma chave exclusiva. Não dependa do bucket que o
+   catch-up cria depois para as outras stacks.
+2. Na `infrastructure/terraform/stacks/03-data-stack`, conclua o exercício de
+   redes, PostgreSQL e Proxy. Aplique o Terraform e execute `migrate` e `check`
+   pela Lambda de schema da Sprint 7. A senha fica no Secrets Manager.
+3. Confira se `terraform output -json backend_database` retorna `subnets`,
+   `sg`, `host` e `secret_arn`. Use o mesmo workspace e mantenha acesso ao state.
+4. Volte à raiz do repositório. Use os pré-requisitos da Sprint 6, mais
+   Terraform e jq. O comando `plan` só valida os templates locais.
+
+```bash
+export AWS_PROFILE='<YOUR_PROFILE>'
+export AWS_REGION=us-east-1
+export CATCH_UP_EXPECTED_ACCOUNT_ID='<YOUR_ACCOUNT>'
+export CATCH_UP_STACK_PREFIX='<YOUR_LAB_PREFIX>'
+export CATCH_UP_GITHUB_REPO='<YOUR_OWNER>/<YOUR_REPOSITORY>'
+export CATCH_UP_GITHUB_SUB='<YOUR_EXACT_OIDC_SUBJECT_FOR_MAIN>'
+./infrastructure/catch-up/bootstrap.sh plan ready-for-sprint-07
+./infrastructure/catch-up/bootstrap.sh apply ready-for-sprint-07
+./infrastructure/catch-up/bootstrap.sh status ready-for-sprint-07
+node infrastructure/catch-up/tests/aws-ready-for-sprints-06-07.mjs 07
+```
+
+Na entrada 07, o bootstrap sempre passa `CreateRds=false`, inclusive se
+`CATCH_UP_DATA_SOURCE=rds` estiver exportado de outro exercício. O `apply`
+apenas lê o output do Terraform, verifica o Proxy e o target na conta e
+região do laboratório e configura as três Lambdas com `DATA_SOURCE=rds`.
+Não cria outra VPC, RDS, Proxy ou função de schema. Não há fallback para
+DynamoDB. O CloudFormation continua responsável pela aplicação.
+
+Use as URLs **Frontend** e **API** do resultado. Teste login, produto com
+imagem, pedido e baixa de estoque. Para desmontar, remova primeiro o catch-up
+com `destroy ready-for-sprint-07` e depois a stack 03 pelo Terraform.
+O destroy do catch-up não encerra os custos do banco, Proxy e endpoints.
+Um catch-up 07 antigo que seja dono do RDS não será convertido ou apagado
+automaticamente. Nesse caso, use outro prefixo e revise o ambiente anterior.
+
+## Entrada na Sprint 6: ambiente cumulativo via CloudFormation
+
+Quem já tem um ambiente pronto não precisa rodar outro catch-up. Quem entra
+direto pode preparar o ambiente até a Sprint 5 em um comando, sem executar
+Terraform. Use AWS CLI, SAM CLI atualizado com suporte a `nodejs24.x`,
+Node.js 24, npm, SDK .NET 8 e zip.
+
+```bash
+AWS_PROFILE='<YOUR_PROFILE>' AWS_REGION=us-east-1 \
+  CATCH_UP_EXPECTED_ACCOUNT_ID='<YOUR_ACCOUNT>' \
+  CATCH_UP_STACK_PREFIX='<YOUR_LAB_PREFIX>' \
+  CATCH_UP_GITHUB_REPO='<YOUR_OWNER>/<YOUR_REPOSITORY>' \
+  CATCH_UP_GITHUB_SUB='<YOUR_EXACT_OIDC_SUBJECT_FOR_MAIN>' \
+  ./infrastructure/catch-up/bootstrap.sh apply ready-for-sprint-06
+```
+
+- **Sprints 1 e 2:** frontend HTTPS, API Gateway REST, Cognito, três Lambdas,
+  banco, bucket privado de imagens, SQS e DLQ. O script publica o frontend
+  conectado à API, no domínio padrão do CloudFront.
+- **Sprint 3:** para preparar também a variante SQL com VPC, RDS Proxy e
+  PostgreSQL, passe `CATCH_UP_DATA_SOURCE=rds` e
+  `CATCH_UP_POSTGRES_VERSION='<YOUR_POSTGRES_16_VERSION>'`. Sem opt-in, permanece
+  DynamoDB, como nos catch-ups 04 e 05; isso evita criar RDS sem confirmação de custo.
+- **Sprint 4:** apenas o lado AWS do GitHub OIDC e as duas roles. Use o subject
+  exato do fork, como explicado abaixo. Não grava variáveis no GitHub,
+  não cria nem dispara workflows.
+- **Sprint 5:** bucket privado, criptografado e versionado para state remoto,
+  sem executar Terraform. A `02-backend-stack` continua vazia para o exercício.
+
+Copie dos outputs o bucket de state, sua região e a URL do frontend. Na
+stack 02, configure `residencia-foundation/02-backend-stack.tfstate` como chave,
+com `encrypt = true` e `use_lockfile = true`. O Terraform cria o lockfile ao usar
+o backend. Aguarde a propagação do versionamento antes da primeira escrita
+em um bucket recém-criado. Mantenha o state da 02 separado do frontend.
+
+Com o mesmo profile, região e prefixo, use `status ready-for-sprint-06` para
+consultar os outputs ou rode `node infrastructure/catch-up/tests/aws-ready-for-sprints-06-07.mjs 06`
+com as mesmas variáveis para verificar o state, a distribuição e a publicação.
+`destroy ready-for-sprint-06` remove as stacks do catch-up DynamoDB, mas preserva
+o bucket de state, os artefatos e o provider OIDC compartilhado. Se o bucket de
+imagens não estiver vazio, o CloudFormation bloqueia sua exclusão. A remoção
+automática de ambientes RDS é bloqueada. Só limpe o bucket de state depois
+de desmontar a stack 02 e verificar que nenhum state ainda depende dele.
 
 ## Entrada na Sprint 5: resultado até a Sprint 4
 
@@ -97,7 +187,7 @@ antes de usar em um ambiente que recebeu releases posteriores.
 
 Esta preparação não implementa a Sprint 5 pelo mentorado: as duas stacks Terraform
 do exercício continuam vazias, e o laboratório Terraform cria outra camada web,
-sem importar nem disputar o gerenciamento dos recursos do catch-up.
+mantendo os recursos do catch-up sob controle do CloudFormation.
 
 ### Teste real na AWS
 
@@ -151,7 +241,7 @@ Referências: [OIDC GitHub/AWS](https://docs.github.com/en/actions/how-tos/secur
 O padrão é `marketplace-backend.yaml`, com Cognito, API, DynamoDB, imagens e filas,
 sem banco relacional nem rede privada com endpoints pagos.
 
-### RDS opcional — somente por parâmetro explícito
+### Criação opcional do RDS — entradas 04 a 06
 
 Com `CATCH_UP_DATA_SOURCE=rds`, o componente usa `marketplace-backend-rds.yaml`.
 Preserva Cognito, API, DynamoDB, imagens e filas, e acrescenta:
