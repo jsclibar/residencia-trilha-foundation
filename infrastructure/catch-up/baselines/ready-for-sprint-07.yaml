@@ -1,5 +1,5 @@
 name: ready-for-sprint-07
-description: Ambiente cumulativo das Sprints 1 a 6, preparado por CloudFormation
+description: Aplicacao via CloudFormation conectada ao PostgreSQL da 03-data-stack, sem criar rede ou RDS
 components:
   - remote-state
   - web-edge

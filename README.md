@@ -239,8 +239,10 @@ Para entrar na Sprint 4 com o resultado até a Sprint 3, consulte o
 Para entrar na Sprint 5 com esse ambiente e a configuração AWS das pipelines,
 use `ready-for-sprint-05`, incluindo o subject OIDC exato do seu fork. O bootstrap
 gera o arquivo das Repository Variables; a importação no GitHub é explícita.
-DynamoDB é o padrão do catch-up. RDS/Proxy só são criados com
+DynamoDB é o padrão até a entrada 06. Nas entradas 04 a 06, RDS/Proxy só são criados com
 `CATCH_UP_DATA_SOURCE=rds` e uma versão PostgreSQL explícita; não são necessários
 para preparar as permissões AWS das pipelines.
+Na [entrada 07](infrastructure/catch-up/README.md), o catch-up conecta a aplicação
+ao PostgreSQL da `03-data-stack` sem criar outro banco ou rede.
 O comando `plan` valida localmente; `apply` cria/atualiza recursos pagos e
 precisa ser executado conscientemente na conta do laboratório.

@@ -8,12 +8,31 @@ Parameters:
     Default: residencia-fdn
     AllowedPattern: '^[a-z][a-z0-9-]{1,23}$'
     Description: Prefixo dos nomes das Lambdas e imagens; mude para isolar um laboratorio novo.
+  CreateRds:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Cria a rede e o banco da Sprint 3 somente por opt-in nas entradas 04 a 06.
+  PrivateSubnets:
+    Type: String
+  LambdaSecurityGroup:
+    Type: String
+  ProxyEndpoint:
+    Type: String
+    Default: ""
+  SecretArn:
+    Type: String
+    Default: ""
   PostgresVersion:
     Type: String
+    Default: ""
     Description: Versao PostgreSQL 16 disponivel na regiao e suportada por RDS Proxy.
   AllowedOrigin:
     Type: String
     Description: Origem HTTPS do frontend autorizada no CORS.
+
+Conditions:
+  ProvisionDatabase: !Equals [!Ref CreateRds, "true"]
 
 Globals:
   Function:
@@ -21,14 +40,14 @@ Globals:
     Timeout: 15
     Tracing: Active
     VpcConfig:
-      SecurityGroupIds: [!Ref LambdaSG]
-      SubnetIds: [!Ref SubnetA, !Ref SubnetB]
+      SecurityGroupIds: !If [ProvisionDatabase, [!Ref LambdaSG], [!Ref LambdaSecurityGroup]]
+      SubnetIds: !If [ProvisionDatabase, [!Ref SubnetA, !Ref SubnetB], !Split [",", !Ref PrivateSubnets]]
     Environment:
       Variables:
         DATA_SOURCE: rds
-        DB_HOST: !GetAtt DatabaseProxy.Endpoint
+        DB_HOST: !If [ProvisionDatabase, !GetAtt DatabaseProxy.Endpoint, !Ref ProxyEndpoint]
         DB_NAME: marketplace
-        DB_SECRET_ARN: !GetAtt Database.MasterUserSecret.SecretArn
+        DB_SECRET_ARN: !If [ProvisionDatabase, !GetAtt Database.MasterUserSecret.SecretArn, !Ref SecretArn]
         DB_SSL: "true"
         MARKETPLACE_TABLE_NAME: !Ref MarketplaceTable
   Api:
@@ -138,7 +157,7 @@ Resources:
       Policies:
         - AWSLambdaVPCAccessExecutionRole
         - AWSSecretsManagerGetSecretValuePolicy:
-            SecretArn: !GetAtt Database.MasterUserSecret.SecretArn
+            SecretArn: !If [ProvisionDatabase, !GetAtt Database.MasterUserSecret.SecretArn, !Ref SecretArn]
         - DynamoDBCrudPolicy:
             TableName: !Ref MarketplaceTable
         - S3CrudPolicy:
@@ -178,7 +197,7 @@ Resources:
       Policies:
         - AWSLambdaVPCAccessExecutionRole
         - AWSSecretsManagerGetSecretValuePolicy:
-            SecretArn: !GetAtt Database.MasterUserSecret.SecretArn
+            SecretArn: !If [ProvisionDatabase, !GetAtt Database.MasterUserSecret.SecretArn, !Ref SecretArn]
         - DynamoDBCrudPolicy:
             TableName: !Ref MarketplaceTable
         - SQSSendMessagePolicy:
@@ -205,7 +224,7 @@ Resources:
       Policies:
         - AWSLambdaVPCAccessExecutionRole
         - AWSSecretsManagerGetSecretValuePolicy:
-            SecretArn: !GetAtt Database.MasterUserSecret.SecretArn
+            SecretArn: !If [ProvisionDatabase, !GetAtt Database.MasterUserSecret.SecretArn, !Ref SecretArn]
         - DynamoDBCrudPolicy:
             TableName: !Ref MarketplaceTable
       Events:
@@ -217,12 +236,14 @@ Resources:
             FunctionResponseTypes: [ReportBatchItemFailures]
 
   Vpc:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::VPC
     Properties:
       CidrBlock: 10.40.0.0/24
       EnableDnsSupport: true
       EnableDnsHostnames: true
   SubnetA:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::Subnet
     Properties:
       VpcId: !Ref Vpc
@@ -230,6 +251,7 @@ Resources:
       AvailabilityZone: !Select [0, !GetAZs ""]
       MapPublicIpOnLaunch: false
   SubnetB:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::Subnet
     Properties:
       VpcId: !Ref Vpc
@@ -237,15 +259,19 @@ Resources:
       AvailabilityZone: !Select [1, !GetAZs ""]
       MapPublicIpOnLaunch: false
   PrivateRoutes:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::RouteTable
     Properties: { VpcId: !Ref Vpc }
   RouteA:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties: { SubnetId: !Ref SubnetA, RouteTableId: !Ref PrivateRoutes }
   RouteB:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties: { SubnetId: !Ref SubnetB, RouteTableId: !Ref PrivateRoutes }
   LambdaSG:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::SecurityGroup
     Properties:
       GroupDescription: Lambda clients; no inbound access
@@ -253,6 +279,7 @@ Resources:
       SecurityGroupEgress:
         - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0 }
   ProxySG:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::SecurityGroup
     Properties:
       GroupDescription: PostgreSQL proxy from Lambda only
@@ -262,6 +289,7 @@ Resources:
       SecurityGroupEgress:
         - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, DestinationSecurityGroupId: !Ref DatabaseSG }
   LambdaToProxy:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::SecurityGroupEgress
     Properties:
       GroupId: !Ref LambdaSG
@@ -270,6 +298,7 @@ Resources:
       ToPort: 5432
       DestinationSecurityGroupId: !Ref ProxySG
   DatabaseSG:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::SecurityGroup
     Properties:
       GroupDescription: Database; inbound rule attached separately
@@ -277,6 +306,7 @@ Resources:
       SecurityGroupEgress:
         - { IpProtocol: tcp, FromPort: 1, ToPort: 1, CidrIp: 127.0.0.1/32 }
   ProxyToDatabase:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::SecurityGroupIngress
     Properties:
       GroupId: !Ref DatabaseSG
@@ -285,6 +315,7 @@ Resources:
       ToPort: 5432
       SourceSecurityGroupId: !Ref ProxySG
   EndpointsSG:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::SecurityGroup
     Properties:
       GroupDescription: HTTPS endpoints from Lambda only
@@ -292,6 +323,7 @@ Resources:
       SecurityGroupIngress:
         - { IpProtocol: tcp, FromPort: 443, ToPort: 443, SourceSecurityGroupId: !Ref LambdaSG }
   S3Endpoint:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::VPCEndpoint
     Properties:
       VpcId: !Ref Vpc
@@ -299,6 +331,7 @@ Resources:
       VpcEndpointType: Gateway
       RouteTableIds: [!Ref PrivateRoutes]
   DynamoEndpoint:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::VPCEndpoint
     Properties:
       VpcId: !Ref Vpc
@@ -306,6 +339,7 @@ Resources:
       VpcEndpointType: Gateway
       RouteTableIds: [!Ref PrivateRoutes]
   SqsEndpoint:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::VPCEndpoint
     Properties:
       VpcId: !Ref Vpc
@@ -315,6 +349,7 @@ Resources:
       SubnetIds: [!Ref SubnetA, !Ref SubnetB]
       SecurityGroupIds: [!Ref EndpointsSG]
   SecretsEndpoint:
+    Condition: ProvisionDatabase
     Type: AWS::EC2::VPCEndpoint
     Properties:
       VpcId: !Ref Vpc
@@ -324,11 +359,13 @@ Resources:
       SubnetIds: [!Ref SubnetA, !Ref SubnetB]
       SecurityGroupIds: [!Ref EndpointsSG]
   DatabaseSubnets:
+    Condition: ProvisionDatabase
     Type: AWS::RDS::DBSubnetGroup
     Properties:
       DBSubnetGroupDescription: Private PostgreSQL subnets
       SubnetIds: [!Ref SubnetA, !Ref SubnetB]
   Database:
+    Condition: ProvisionDatabase
     Type: AWS::RDS::DBInstance
     DeletionPolicy: Snapshot
     UpdateReplacePolicy: Snapshot
@@ -348,6 +385,7 @@ Resources:
       BackupRetentionPeriod: 7
       MultiAZ: false
   ProxyRole:
+    Condition: ProvisionDatabase
     Type: AWS::IAM::Role
     Properties:
       AssumeRolePolicyDocument:
@@ -365,6 +403,7 @@ Resources:
                 Action: secretsmanager:GetSecretValue
                 Resource: !GetAtt Database.MasterUserSecret.SecretArn
   DatabaseProxy:
+    Condition: ProvisionDatabase
     Type: AWS::RDS::DBProxy
     Properties:
       DBProxyName: !Sub ${AWS::StackName}-proxy
@@ -378,6 +417,7 @@ Resources:
           IAMAuth: DISABLED
           SecretArn: !GetAtt Database.MasterUserSecret.SecretArn
   ProxyTargets:
+    Condition: ProvisionDatabase
     Type: AWS::RDS::DBProxyTargetGroup
     Properties:
       DBProxyName: !Ref DatabaseProxy
@@ -387,6 +427,7 @@ Resources:
         MaxConnectionsPercent: 70
         ConnectionBorrowTimeout: 30
   SchemaFunction:
+    Condition: ProvisionDatabase
     Type: AWS::Serverless::Function
     DependsOn: [ProxyTargets, SecretsEndpoint]
     Properties:
@@ -395,6 +436,13 @@ Resources:
       Handler: index.handler
       CodeUri: ../../../backend/schema/dist/
       Timeout: 60
+      VpcConfig:
+        SecurityGroupIds: [!Ref LambdaSG]
+        SubnetIds: [!Ref SubnetA, !Ref SubnetB]
+      Environment:
+        Variables:
+          DB_HOST: !GetAtt DatabaseProxy.Endpoint
+          DB_SECRET_ARN: !GetAtt Database.MasterUserSecret.SecretArn
       Policies:
         - AWSLambdaVPCAccessExecutionRole
         - AWSSecretsManagerGetSecretValuePolicy:
@@ -423,10 +471,14 @@ Outputs:
   OrderProcessorFunctionName:
     Value: !Ref OrderProcessorFunction
   SchemaFunctionName:
+    Condition: ProvisionDatabase
     Value: !Ref SchemaFunction
   DatabaseProxyEndpoint:
+    Condition: ProvisionDatabase
     Value: !GetAtt DatabaseProxy.Endpoint
   DatabaseSecretArn:
+    Condition: ProvisionDatabase
     Value: !GetAtt Database.MasterUserSecret.SecretArn
   DatabaseProxyName:
+    Condition: ProvisionDatabase
     Value: !Ref DatabaseProxy

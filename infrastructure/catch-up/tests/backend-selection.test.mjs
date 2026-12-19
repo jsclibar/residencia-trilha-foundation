@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-test('DynamoDB e padrao; RDS somente com opt-in explicito em 04/05/06/07',()=>{
+test('DynamoDB por padrao ate 06; 07 usa o PostgreSQL da stack 03 sem criar banco',()=>{
   const directory=mkdtempSync(join(tmpdir(),'catchup-selection-'));
   const script=fileURLToPath(new URL('../bootstrap.sh',import.meta.url));
   // SAM simulado: este teste verifica selecao sem acessar AWS ou criar recursos.
@@ -23,8 +23,12 @@ test('DynamoDB e padrao; RDS somente com opt-in explicito em 04/05/06/07',()=>{
     for(const baseline of ['ready-for-sprint-04','ready-for-sprint-05']) assert.match(plan(baseline,{CATCH_UP_DATA_SOURCE:'rds'}),/components\/marketplace-backend-rds\.yaml/);
     const sprint07=plan('ready-for-sprint-07',{CATCH_UP_STACK_PREFIX:'lab-foundation'});
     assert.match(sprint07,/lab-foundation-s07-marketplace-backend/);
-    assert.doesNotMatch(sprint07,/marketplace-backend-rds\.yaml|backend-access|lab-foundation-s06-/);
-    assert.match(plan('ready-for-sprint-07',{CATCH_UP_DATA_SOURCE:'rds'}),/components\/marketplace-backend-rds\.yaml/);
+    assert.doesNotMatch(sprint07,/backend-access|lab-foundation-s06-/);
+    for (const result of [sprint07, plan('ready-for-sprint-07',{CATCH_UP_DATA_SOURCE:'rds'})]) {
+      assert.match(result,/components\/marketplace-backend-rds\.yaml/);
+      assert.match(result,/CreateRds=false/);
+      assert.doesNotMatch(result,/opt-in RDS selecionado/);
+    }
     const sprint06=plan('ready-for-sprint-06',{CATCH_UP_STACK_PREFIX:'lab-foundation'});
     assert.match(sprint06,/components\/remote-state\.yaml[\s\S]+components\/web-edge\.yaml/);
     assert.match(sprint06,/lab-foundation-s06-remote-state/);
@@ -35,6 +39,18 @@ test('DynamoDB e padrao; RDS somente com opt-in explicito em 04/05/06/07',()=>{
     assert.throws(()=>plan('ready-for-sprint-05',{CATCH_UP_DATA_SOURCE:'rdss'}));
     assert.throws(()=>plan('ready-for-sprint-03',{CATCH_UP_DATA_SOURCE:'rds'}));
   } finally {rmSync(directory,{recursive:true,force:true});}
+});
+
+test('CreateRds=false exclui a infraestrutura da Sprint 3 e o inicializador SQL',()=>{
+  const template=readFileSync(new URL('../components/marketplace-backend-rds.yaml',import.meta.url),'utf8');
+  assert.match(template,/CreateRds:\s+Type: String\s+Default: "false"/);
+  assert.match(template,/ProvisionDatabase: !Equals \[!Ref CreateRds, "true"\]/);
+  const resources=template.split('\nResources:\n')[1].split('\nOutputs:')[0];
+  for (const block of resources.split(/\n(?=  \w+:\n)/)) {
+    if (/Type: AWS::(EC2|RDS)::|^(SchemaFunction|ProxyRole):/.test(block.trim())) {
+      assert.match(block,/\n    Condition: ProvisionDatabase\n/,block.trim().split(':')[0]);
+    }
+  }
 });
 
 test('Sprint 6 recusa conta ou stack fora do escopo antes de alterar a AWS',()=>{

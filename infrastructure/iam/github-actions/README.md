@@ -93,8 +93,9 @@ ou schema é outro procedimento revisado, não uma permissão extra nessa role.
 
 O template [marketplace-backend-rds.yaml](../../catch-up/components/marketplace-backend-rds.yaml)
 define o opcional SQL, incluindo integrações API/SQS e acesso ao Proxy.
-O [bootstrap](../../catch-up/README.md) usa DynamoDB por padrão; somente
-`CATCH_UP_DATA_SOURCE=rds` cria RDS/Proxy e inicializa o SQL.
+Até a entrada 06, o [bootstrap](../../catch-up/README.md) usa DynamoDB por padrão;
+nas entradas 04 a 06, `CATCH_UP_DATA_SOURCE=rds` cria RDS/Proxy e inicializa o SQL.
+Na entrada 07, o banco e o Proxy são sempre os da `03-data-stack`.
 SAM não importa automaticamente recursos manuais.
 Se você fez a Sprint 3 pelo console, use os nomes existentes na pipeline; não
 rode catch-up por cima deles. Nos baselines 04/05, `CATCH_UP_RESOURCE_PREFIX`

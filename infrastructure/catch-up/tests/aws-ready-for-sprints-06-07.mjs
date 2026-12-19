@@ -34,9 +34,13 @@ const { outputs: identity } = component("pipeline-identity");
 for (const type of ["AWS::ApiGateway::RestApi", "AWS::Cognito::UserPool", "AWS::Lambda::Function", "AWS::SQS::Queue"]) {
   assert.ok(backendResources.some(({ ResourceType }) => ResourceType === type), type);
 }
-const rds = process.env.CATCH_UP_DATA_SOURCE === "rds";
-assert.equal(backendResources.some(({ ResourceType }) => ResourceType === "AWS::RDS::DBInstance"), rds);
-assert.equal(backend.DataSource, rds ? "rds" : "dynamodb");
+const createsRds = sprint === "06" && process.env.CATCH_UP_DATA_SOURCE === "rds";
+assert.equal(backendResources.some(({ ResourceType }) => ResourceType === "AWS::RDS::DBInstance"), createsRds);
+assert.equal(backend.DataSource, sprint === "07" || createsRds ? "rds" : "dynamodb");
+if (sprint === "07") {
+  assert.ok(!backendResources.some(({ ResourceType }) => /^AWS::(EC2|RDS)::/.test(ResourceType)));
+  assert.equal(backendResources.filter(r => r.ResourceType === "AWS::Lambda::Function").length, 3);
+}
 assert.ok(backendResources.some(({ ResourceType }) => ResourceType === "AWS::DynamoDB::Table"));
 for (const name of [backend.CatalogFunctionName, backend.OrderApiFunctionName, backend.OrderProcessorFunctionName]) {
   assert.ok(backendResources.some(({ PhysicalResourceId, ResourceType }) => PhysicalResourceId === name && ResourceType === "AWS::Lambda::Function"));
@@ -78,4 +82,4 @@ const direct = await fetch("https://" + web.FrontendBucketName + ".s3." + region
   signal: AbortSignal.timeout(15000),
 });
 assert.equal(direct.status, 403);
-console.log("Sprint 6 validada: state S3, frontend HTTPS apontando para o backend, API protegida, Lambdas e roles IAM.");
+console.log(`Sprint ${sprint} validada: state S3, frontend HTTPS apontando para o backend, API protegida, Lambdas e roles IAM.`);
