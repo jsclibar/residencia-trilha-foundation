@@ -100,3 +100,32 @@ resource "aws_iam_role_policy" "order_processor" {
     ]
   })
 }
+
+resource "aws_iam_role_policy" "database" {
+  for_each = local.lambda_network != null || var.retain_database_eni_permissions ? local.lambda_function_names : {}
+
+  name = "${each.value}-database"
+  role = aws_iam_role.runtime[each.key].name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = concat(
+      [{
+        Effect = "Allow"
+        Action = [
+          "ec2:CreateNetworkInterface",
+          "ec2:DescribeNetworkInterfaces",
+          "ec2:DescribeSubnets",
+          "ec2:DeleteNetworkInterface",
+          "ec2:AssignPrivateIpAddresses",
+          "ec2:UnassignPrivateIpAddresses",
+        ]
+        Resource = "*"
+      }],
+      var.backend_database == null ? [] : [{
+        Effect   = "Allow"
+        Action   = "secretsmanager:GetSecretValue"
+        Resource = var.backend_database.secret_arn
+      }],
+    )
+  })
+}

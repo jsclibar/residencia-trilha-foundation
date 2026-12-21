@@ -15,14 +15,22 @@ resource "aws_lambda_function" "order_api" {
     mode = "Active"
   }
 
-  environment {
-    variables = {
-      DATA_SOURCE            = "dynamodb"
-      MARKETPLACE_TABLE_NAME = aws_dynamodb_table.marketplace.name
-      ORDER_QUEUE_URL        = aws_sqs_queue.order_events.url
-      ALLOWED_ORIGIN         = var.allowed_origin
+  dynamic "vpc_config" {
+    for_each = local.lambda_network == null ? [] : [local.lambda_network]
+    content {
+      subnet_ids         = vpc_config.value.subnets
+      security_group_ids = [vpc_config.value.sg]
     }
   }
 
-  depends_on = [aws_iam_role_policy.order_api]
+  environment {
+    variables = merge({
+      DATA_SOURCE            = local.data_source
+      MARKETPLACE_TABLE_NAME = aws_dynamodb_table.marketplace.name
+      ORDER_QUEUE_URL        = aws_sqs_queue.order_events.url
+      ALLOWED_ORIGIN         = var.allowed_origin
+    }, local.database_environment)
+  }
+
+  depends_on = [aws_iam_role_policy.order_api, aws_iam_role_policy.database]
 }

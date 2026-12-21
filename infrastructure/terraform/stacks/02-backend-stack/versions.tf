@@ -11,12 +11,8 @@ terraform {
 
 provider "aws" {
   region              = "us-east-1"
-  profile             = "jsclibar-labs"
+  profile             = "residencia-terraform-backend"
   allowed_account_ids = ["637423180547"]
-
-  assume_role {
-    role_arn = "arn:aws:iam::637423180547:role/ResidenciaBackendTerraformProvisioner"
-  }
 
   default_tags {
     tags = {

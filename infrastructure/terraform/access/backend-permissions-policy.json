@@ -275,7 +275,6 @@
       "Action": [
         "iam:GetRole",
         "iam:DeleteRole",
-        "iam:ListInstanceProfilesForRole",
         "iam:TagRole",
         "iam:UntagRole",
         "iam:ListRoleTags",
@@ -316,6 +315,32 @@
         "iam:PutRolePermissionsBoundary"
       ],
       "Resource": "*"
+    },
+    {
+      "Sid": "DescribePrivateLambdaNetwork",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeSubnets",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeVpcs",
+        "ec2:DescribeNetworkInterfaces"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-1"
+        }
+      }
+    },
+    {
+      "Sid": "ListProfilesForManagedBackendRoles",
+      "Effect": "Allow",
+      "Action": "iam:ListInstanceProfilesForRole",
+      "Resource": [
+        "arn:aws:iam::637423180547:role/residencia/runtime/residencia-f06-catalog-api",
+        "arn:aws:iam::637423180547:role/residencia/runtime/residencia-f06-order-api",
+        "arn:aws:iam::637423180547:role/residencia/runtime/residencia-f06-order-processor"
+      ]
     }
   ]
 }

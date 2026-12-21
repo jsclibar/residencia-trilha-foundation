@@ -1,0 +1,269 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:GetBucketLocation",
+      "Resource": "arn:aws:s3:::residencia-foundation-state-files-637423180547"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::residencia-foundation-state-files-637423180547",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "residencia-foundation/04-data-stack.tfstate",
+            "residencia-foundation/04-data-stack.tfstate.tflock",
+            "env:/"
+          ]
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": "arn:aws:s3:::residencia-foundation-state-files-637423180547/residencia-foundation/04-data-stack.tfstate"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::residencia-foundation-state-files-637423180547/residencia-foundation/04-data-stack.tfstate.tflock"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeVpcs",
+        "ec2:DescribeSubnets",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeAvailabilityZones",
+        "ec2:DescribeRouteTables",
+        "ec2:DescribeVpcEndpoints",
+        "ec2:DescribeNetworkInterfaces"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-1"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "rds:DescribeDBInstances",
+        "rds:DescribeDBSubnetGroups",
+        "rds:DescribeDBProxies",
+        "rds:DescribeDBProxyTargets",
+        "rds:DescribeDBProxyTargetGroups",
+        "rds:DescribeDBEngineVersions",
+        "rds:DescribeOrderableDBInstanceOptions",
+        "rds:DescribeDBSnapshots"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-1"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "rds:CreateDBInstance",
+        "rds:ModifyDBInstance",
+        "rds:DeleteDBInstance",
+        "rds:AddTagsToResource",
+        "rds:RemoveTagsFromResource",
+        "rds:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:rds:us-east-1:637423180547:db:residencia-f07-marketplace"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "rds:CreateDBSubnetGroup",
+        "rds:ModifyDBSubnetGroup",
+        "rds:DeleteDBSubnetGroup",
+        "rds:AddTagsToResource",
+        "rds:RemoveTagsFromResource",
+        "rds:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:rds:us-east-1:637423180547:subgrp:residencia-f07-marketplace"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "rds:CreateDBSnapshot",
+        "rds:AddTagsToResource",
+        "rds:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:rds:us-east-1:637423180547:snapshot:residencia-f07-marketplace-*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "rds:CreateDBProxy",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Stack": "04-data-stack",
+          "aws:RequestedRegion": "us-east-1"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "rds:AddTagsToResource",
+      "Resource": "arn:aws:rds:us-east-1:637423180547:db-proxy:*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Stack": "04-data-stack"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "rds:ModifyDBProxy",
+        "rds:DeleteDBProxy",
+        "rds:ListTagsForResource",
+        "rds:RemoveTagsFromResource",
+        "rds:AddTagsToResource",
+        "rds:DeregisterDBProxyTargets"
+      ],
+      "Resource": "arn:aws:rds:us-east-1:637423180547:db-proxy:*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Stack": "04-data-stack"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "rds:RegisterDBProxyTargets",
+        "rds:DeregisterDBProxyTargets"
+      ],
+      "Resource": "arn:aws:rds:us-east-1:637423180547:db:residencia-f07-marketplace"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "rds:RegisterDBProxyTargets",
+        "rds:DeregisterDBProxyTargets",
+        "rds:ModifyDBProxyTargetGroup"
+      ],
+      "Resource": "arn:aws:rds:us-east-1:637423180547:target-group:*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "secretsmanager:CreateSecret",
+        "secretsmanager:TagResource"
+      ],
+      "Resource": "arn:aws:secretsmanager:us-east-1:637423180547:secret:rds!db-*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-1"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "secretsmanager:RotateSecret",
+        "secretsmanager:DescribeSecret",
+        "secretsmanager:DeleteSecret"
+      ],
+      "Resource": "arn:aws:secretsmanager:us-east-1:637423180547:secret:rds!db-*",
+      "Condition": {
+        "StringEquals": {
+          "aws:CalledViaLast": "rds.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "lambda:CreateFunction",
+        "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:ListTags",
+        "lambda:ListVersionsByFunction",
+        "lambda:UpdateFunctionCode",
+        "lambda:UpdateFunctionConfiguration",
+        "lambda:DeleteFunction",
+        "lambda:TagResource",
+        "lambda:UntagResource",
+        "lambda:InvokeFunction"
+      ],
+      "Resource": "arn:aws:lambda:us-east-1:637423180547:function:residencia-f07-marketplace-schema"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:PutRetentionPolicy",
+        "logs:DeleteRetentionPolicy",
+        "logs:DeleteLogGroup",
+        "logs:ListTagsForResource",
+        "logs:ListTagsLogGroup",
+        "logs:TagResource",
+        "logs:UntagResource"
+      ],
+      "Resource": [
+        "arn:aws:logs:us-east-1:637423180547:log-group:/aws/lambda/residencia-f07-marketplace-schema",
+        "arn:aws:logs:us-east-1:637423180547:log-group:/aws/lambda/residencia-f07-marketplace-schema:*"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": "logs:DescribeLogGroups",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-1"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "kms:DescribeKey",
+      "Resource": "arn:aws:kms:us-east-1:637423180547:key/*",
+      "Condition": {
+        "ForAnyValue:StringEquals": {
+          "kms:ResourceAliases": "alias/aws/secretsmanager"
+        }
+      }
+    },
+    {
+      "Sid": "CreateDbInOwnSubnetGroup",
+      "Effect": "Allow",
+      "Action": "rds:CreateDBInstance",
+      "Resource": "arn:aws:rds:us-east-1:637423180547:subgrp:residencia-f07-marketplace",
+      "Condition": {
+        "Bool": {
+          "rds:PubliclyAccessible": "false",
+          "rds:ManageMasterUserPassword": "true"
+        }
+      }
+    },
+    {
+      "Sid": "ConfigureMarketplaceProxyTargetGroup",
+      "Effect": "Allow",
+      "Action": [
+        "rds:ModifyDBProxyTargetGroup",
+        "rds:RegisterDBProxyTargets"
+      ],
+      "Resource": "arn:aws:rds:us-east-1:637423180547:db-proxy:prx-098ca1f467e7df747"
+    }
+  ]
+}

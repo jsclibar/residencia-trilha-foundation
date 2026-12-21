@@ -13,16 +13,24 @@ resource "aws_lambda_function" "catalog_api" {
     mode = "Active"
   }
 
+  dynamic "vpc_config" {
+    for_each = local.lambda_network == null ? [] : [local.lambda_network]
+    content {
+      subnet_ids         = vpc_config.value.subnets
+      security_group_ids = [vpc_config.value.sg]
+    }
+  }
+
   environment {
-    variables = {
-      DATA_SOURCE              = "dynamodb"
+    variables = merge({
+      DATA_SOURCE              = local.data_source
       MARKETPLACE_TABLE_NAME   = aws_dynamodb_table.marketplace.name
       PRODUCT_IMAGES_BUCKET    = aws_s3_bucket.images.bucket
       UPLOAD_URL_TTL_SECONDS   = "900"
       DOWNLOAD_URL_TTL_SECONDS = "3600"
       ALLOWED_ORIGIN           = var.allowed_origin
-    }
+    }, local.database_environment)
   }
 
-  depends_on = [aws_iam_role_policy.catalog_api]
+  depends_on = [aws_iam_role_policy.catalog_api, aws_iam_role_policy.database]
 }
