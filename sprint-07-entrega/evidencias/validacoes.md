@@ -25,19 +25,29 @@ senha ou conteúdo de secret foi lido.
 
 ## Fluxos da aplicação nos dois backends
 
-Os dois testes ponta a ponta usaram registros temporários e verificaram o
-status pela API, o processamento assíncrono e o estoque. O usuário Cognito de
-teste foi removido. O pedido e produto do último teste permanecem no RDS para
-inspeção; não foram copiados os registros antigos do DynamoDB.
+Os dois testes ponta a ponta foram executados novamente em 21/12/2026, cada um
+enquanto seu backend estava ativo. Verificaram produto, upload/leitura da
+imagem, resposta inicial do pedido, processamento assíncrono e estoque. O
+usuário Cognito temporário foi removido em ambos. O produto e pedido do teste
+RDS permanecem para inspeção; os dados do teste DynamoDB foram limpos. Não
+foram copiados os registros antigos do DynamoDB.
 
 | Backend durante o teste | Fluxo observado | Pedido | Estoque |
 | --- | --- | --- | --- |
 | DynamoDB (antes do corte) | produto, upload/leitura de imagem, compra e processamento | `pending` → `processed` | 5 → 3 |
 | RDS (após o corte) | produto, upload/leitura de imagem, compra e processamento | `pending` → `processed` | 5 → 3 |
 
-Após o teste RDS, `ApproximateNumberOfMessages`,
+Saídas observadas no teste DynamoDB: estoque antes `5`, pedido após criação
+`pending`, pedido após processamento `processed`, estoque depois `3`.
+
+Saídas observadas no teste RDS: estoque antes `5`, pedido após criação
+`pending`, pedido após processamento `processed`, estoque depois `3`.
+
+Depois de cada teste, `ApproximateNumberOfMessages`,
 `ApproximateNumberOfMessagesNotVisible` e `ApproximateNumberOfMessagesDelayed`
-estavam em `0` na fila principal e na DLQ.
+estavam em `0` na fila principal e na DLQ. Ao final da verificação, a 02 foi
+restaurada para RDS; as três Lambdas estavam `Active/Successful` e o último
+`terraform plan -detailed-exitcode` da 02 retornou `0` (sem mudanças).
 
 ## Deploys no fork
 
