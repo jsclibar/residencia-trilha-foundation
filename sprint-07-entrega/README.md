@@ -6,13 +6,12 @@ em uma única imagem; `evidencias/validacoes.md` registra o que foi observado.
 
 ## Branch e código
 
-- Branch local: `sprint-07`.
+- Branch publicada: [`sprint-07`](https://github.com/jsclibar/residencia-trilha-foundation/tree/sprint-07).
 - O HCL e os lockfiles estão no diretório `infrastructure/terraform/stacks/`
   (`02-backend-stack` a `05-deploy-stack`).
 - Os documentos de permissões ficam em `infrastructure/terraform/access/`.
-- **A branch ainda não foi publicada no fork**, então ainda não existe um link
-  remoto válido para entregar. As alterações estão no workspace local e não
-  foram commitadas.
+- O commit da entrega contém o HCL, os lockfiles, os documentos de acesso e
+  esta pasta de evidências.
 
 ## Perfis e entradas
 

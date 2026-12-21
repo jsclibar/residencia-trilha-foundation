@@ -57,8 +57,7 @@ matches the configuration.` Nenhum plano binário foi incluído.
 | 04 — data | `residencia-terraform-data` | Sem mudanças |
 | 05 — deploy | `residencia-terraform-deploy` | Sem mudanças |
 
-## Limite da entrega
+## Branch da entrega
 
-A branch `sprint-07` existe apenas localmente e as mudanças continuam sem
-commit. Os links dos workflows apontam para o fork; o link da branch com o HCL
-só poderá ser preenchido depois de publicar os commits no fork.
+O código e estas evidências estão publicados na branch
+[`sprint-07`](https://github.com/jsclibar/residencia-trilha-foundation/tree/sprint-07).
