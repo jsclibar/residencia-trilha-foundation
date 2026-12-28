@@ -1,2 +1,21 @@
-# Reservado para o opcional 1: parametrizar a infraestrutura com variables.
-# No roteiro principal, use os valores literais indicados em cada snippet.
+variable "assume_role" {
+  type = object({
+    region      = string
+    role_arn    = string
+  })
+
+  default = {
+    region      = "us-east-1"
+    role_arn    = "arn:aws:iam::637423180547:role/residencia-terraform-start-role"
+  }
+}
+
+variable "state_bucket" {
+  type = object({
+    name = string
+  })
+
+  default = {
+    name = "residencia-foundation-state-files-637423180547"
+  }
+}
