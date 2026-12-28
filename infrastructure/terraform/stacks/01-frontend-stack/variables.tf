@@ -16,7 +16,7 @@ variable "frontend_bucket" {
   })
 
   default = {
-    name = "residencia-foundation-frontend-466329718126"
+    name = "residencia-foundation-frontend-637423180547"
   }
 }
 
